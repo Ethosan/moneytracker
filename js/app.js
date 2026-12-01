@@ -823,7 +823,7 @@ function renderLogin() {
     '<p class=\"neg\" id=\"lerr\" role=\"alert\"></p>' + ((window.LEDGER_CONFIG || {}).turnstileSiteKey ? '<div id=\"cfts\" class=\"cfts\"></div>' : '') +
     '<div class=\"actions\"><button class=\"btn ghost\" id=\"resend\" hidden>Resend code</button><button class=\"btn\" id=\"si\">Email me a code</button></div></div>' +
     '<div class=\"demo-cta\"><a class=\"btn ghost\" href=\"?demo\">Try the demo first</a><span>Made-up money, no account needed</span></div>' +
-    '<p class=\"legal\"><a href=\"/about/\">About 20bucks</a> ? <a href=\"/privacy.html\">Privacy</a> · <a href=\"/terms.html\">Terms</a></p></main>';
+    '<p class=\"legal\"><a href=\"/about/\">About 20bucks</a> &middot; <a href=\"/privacy.html\">Privacy</a> · <a href=\"/terms.html\">Terms</a></p></main>';
 }
 function wireLogin() {
   var em = $('#em'), code = $('#code'), err = $('#lerr'), si = $('#si'), resend = $('#resend'), codebox = $('#codebox');
