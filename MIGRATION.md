@@ -17,7 +17,7 @@
    | Project name | `moneytracker` (or `20bucks`) |
    | Production branch | `main` |
    | Root directory | `/` (leave as default) |
-   | Build command | `rm -rf dist && mkdir dist && cp -r index.html privacy.html terms.html app.css js sw.js config.js feedback-widget.js _headers manifest.webmanifest fonts icons vendor dist/` |
+   | Build command | `rm -rf dist && mkdir dist && cp -r about index.html privacy.html terms.html app.css js sw.js config.js feedback-widget.js _headers manifest.webmanifest fonts icons vendor dist/` |
    | Build output directory | `dist` |
 
 4. **Environment variables** — 1 total (not secret, copy-paste):
