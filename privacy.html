@@ -6,27 +6,24 @@
 <title>Privacy Policy · 20bucks Personal Finance Tracker App</title>
 <meta name="description" content="How 20bucks stores your money data in Supabase, what sign-in details it keeps, and that it uses no analytics or ads.">
 <meta name="color-scheme" content="light dark">
-<style>
-  :root { color-scheme: light dark; }
-  body { margin: 0; background: #F2F4F8; color: #0D1017; font: 15px/1.7 "Geist", system-ui, -apple-system, "Segoe UI", sans-serif }
-  @media (prefers-color-scheme: dark) { body { background: #0A0C11; color: #EEF1F7 } }
-  main { max-width: 640px; margin: 0 auto; padding: 48px 16px }
-  h1 { font-size: 24px; margin: 0 0 20px }
-  h2 { font-size: 16px; margin: 28px 0 6px }
-  p, li { color: #5D6472 }
-  @media (prefers-color-scheme: dark) { p, li { color: #98A1B3 } }
-  a { color: #2A55F5 }
-  p:last-child a { display: inline-block; padding: 12px 4px }
-  @media (prefers-color-scheme: dark) { a { color: #6C8CFF } }
-</style>
+<link rel="stylesheet" href="/about/landing.css">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="canonical" href="https://20bucks.ethantam.dev/privacy">
   <meta name="app-version" content="1.11.0">
 </head>
-<body>
-<main>
-  <h1>20bucks: privacy</h1>
-  <p>20bucks is a personal project by Ethan Tam. It has no server of its own: your data lives in Supabase and in your browser. It doesn't use analytics or ads.</p>
-
-  <h2>Where your money data goes</h2>
+<body class="legal-page">
+<header><div class="nav wrap">
+    <a class="brand" href="/about/"><img src="/icons/icon-192.png" width="32" height="32" alt="">20bucks</a>
+    <nav aria-label="Page"><a class="navlink" href="/about/#preview">App preview</a><a class="navlink" href="/about/#questions">Questions</a><a class="small-btn" href="/">Open 20bucks</a></nav>
+  </div></header>
+<main class="wrap legal-main"><div class="legal-hero"><div><h1>Privacy policy</h1><p>20bucks is a personal project by Ethan Tam. It has no server of its own: your data lives in Supabase and in your browser. It doesn't use analytics or ads.</p></div><div class="coins" aria-hidden="true"><i></i><i></i><i></i></div></div><div class="reading"><aside aria-label="Contents"><strong>On this page</strong><nav aria-label="Sections"><a href="#where-your-money-data-goes">Where your money data goes</a>
+<a href="#the-ai-assistant">The AI assistant</a>
+<a href="#google-data">Google data</a>
+<a href="#who-else-processes-your-data">Who else processes your data</a>
+<a href="#keeping-and-deleting">Keeping and deleting</a>
+<a href="#we-dont">We don't</a>
+<a href="#changes">Changes</a>
+<a href="#contact">Contact</a></nav></aside><article><h2 id="where-your-money-data-goes">Where your money data goes</h2>
   <ul>
     <li><b>Your account:</b> everything you add — transactions, bill splits, PayLater plans, trades, imports — is stored in a Supabase database. Each account only sees its own rows, and sign-in is needed to read them.</li>
     <li><b>Sign-in:</b> a one-time code emailed to you, or Google sign-in. We store your email address and, with Google sign-in, the name on your Google account. No password is ever stored.</li>
@@ -34,7 +31,7 @@
     <li><b>Photos and files:</b> anything you attach (receipts, screenshots) goes to your account's storage in Supabase.</li>
   </ul>
 
-  <h2>The AI assistant</h2>
+  <h2 id="the-ai-assistant">The AI assistant</h2>
   <p>The AI assistant is off until you turn it on in Settings. When it's on, requests go to <b>DeepSeek</b> through a Supabase edge function that holds the API key. <b>DeepSeek's servers are in China</b>, so what is listed below is sent there and handled under DeepSeek's own terms and privacy policy. This is personal finance data: leave the assistant off if you don't want it to leave the app. Your email address and sign-in details aren't sent. If DeepSeek is down, the same request can go to Mistral AI instead while the owner still has a Mistral key, and the owner can switch the assistant to Anthropic Claude.</p>
   <ul>
     <li><b>Weekly review:</b> the entries added since the last review (date, type, amount, category and note), your category list with each category's type, and, for notes you have used before, your usual type, amount and category and how often you used them, worked out from your other entries.</li>
@@ -42,10 +39,10 @@
   </ul>
   <p>Don't put secrets in a chat.</p>
 
-  <h2>Google data</h2>
+  <h2 id="google-data">Google data</h2>
   <p>Google sign-in asks only for your email address and profile name. The sign-in happens in a Google pop-up; 20bucks never sees your password. To remove access, go to <a href="https://myaccount.google.com/permissions">your Google account permissions</a>.</p>
 
-  <h2>Who else processes your data</h2>
+  <h2 id="who-else-processes-your-data">Who else processes your data</h2>
   <ul>
     <li><b>Supabase:</b> database, sign-in and file storage.</li>
     <li><b>Resend:</b> sends the sign-in emails.</li>
@@ -53,18 +50,19 @@
     <li><b>DeepSeek</b> (servers in China): only if you use the AI assistant. Mistral AI or Anthropic only as a fallback or if the owner switches provider.</li>
   </ul>
 
-  <h2>Keeping and deleting</h2>
+  <h2 id="keeping-and-deleting">Keeping and deleting</h2>
   <p>Data is kept while your account exists. You can delete items in the app any time. To remove everything, open Settings, tap <b>Delete my account</b> and type DELETE. That removes your sign-in and all of your data in the database straight away, and clears the copy kept on that device. Feedback you chose to send isn't tied to your account; email us if you want it removed.</p>
 
-  <h2>We don't</h2>
+  <h2 id="we-dont">We don't</h2>
   <p>We don't sell your data, share it with advertisers, or track you across other sites.</p>
 
-  <h2>Changes</h2>
+  <h2 id="changes">Changes</h2>
   <p>If this policy changes in a way that matters, the app will say so before it takes effect.</p>
 
-  <h2>Contact</h2>
+  <h2 id="contact">Contact</h2>
   <p><a href="mailto:contact@ethantam.dev">contact@ethantam.dev</a></p>
-  <p><a href="/terms.html">Terms</a> · <a href="/">Back to 20bucks</a></p>
-</main>
+
+</article></div></main>
+<footer class="wrap"><a class="brand" href="/about/"><img src="/icons/icon-192.png" width="26" height="26" alt="">20bucks</a><nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
 </body>
 </html>
