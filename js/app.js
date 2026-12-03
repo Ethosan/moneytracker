@@ -5,6 +5,11 @@
 // your real copy: everything it stores goes to this tab's sessionStorage under names of its own,
 // so it is gone when the tab closes, and the demo never talks to Supabase.
 var DEMO = /(^|&)demo(=|&|$)/.test(location.search.slice(1));
+// Capture the entry URL before the auth library consumes an email callback.
+var homeVisit = (location.pathname === '/' || location.pathname === '/index.html') &&
+  !location.hash && Array.from(new URLSearchParams(location.search).keys()).every(function (key) {
+    return /^utm_/.test(key) || key === 'ref';
+  });
 // Safari with "Block All Cookies" (and Firefox with cookies off) throw on the first touch of localStorage.
 // That used to kill the whole script and leave a blank page: fall back to memory and say so once.
 var LS_BLOCKED = false;
@@ -34,7 +39,7 @@ function startDemo() {
 // Leaving throws the demo's copy away and goes back to the sign-in page.
 function demoExit() {
   try { var ss = window.sessionStorage, ks = []; for (var i = 0; i < ss.length; i++) if (ss.key(i).indexOf('demo:') === 0) ks.push(ss.key(i)); ks.forEach(function (k) { ss.removeItem(k); }); } catch (e) { }
-  location.href = location.pathname;
+  location.href = location.pathname + '?signin';
 }
 // ---------- helpers ----------
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -700,7 +705,14 @@ function connect() {
   });
   store.sb.auth.getSession().then(function (r) {
     var sess = r.data && r.data.session;
-    if (!sess) { if (store.mode === 'boot' || store.mode === 'connecting') { store.mode = 'auth'; render(); } store.connectBusy = false; hideSplash(); return; }
+    if (!sess) {
+      if (!r.error && store.mode === 'boot' && homeVisit && navigator.onLine) {
+        location.replace('/about/' + location.search);
+        return;
+      }
+      if (store.mode === 'boot' || store.mode === 'connecting') { store.mode = 'auth'; render(); }
+      store.connectBusy = false; hideSplash(); return;
+    }
     store.uid = sess.user.id; store.email = sess.user.email;
     var gid0 = (sess.user.identities || []).filter(function (i) { return i.provider === 'google'; })[0];
     store.google = gid0 && gid0.identity_data && gid0.identity_data.email ? gid0.identity_data.email : null;
