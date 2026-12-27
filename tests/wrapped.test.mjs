@@ -177,3 +177,22 @@ test('Wrapped page and app request the same version as the offline cache', () =>
     }
   }
 });
+
+test('Stats card exposes only rounded shares and calendar labels, including ties', () => {
+  const scope = {};
+  vm.runInNewContext(fs.readFileSync(new URL('../js/wrapped/poster.js', import.meta.url), 'utf8'), scope);
+  const highlights = input => JSON.parse(JSON.stringify(scope.WrapPoster.highlights(input)));
+  const stats = {
+    count: 1039, under20: 661, weekdays: [70, 200, 200, 200, 200, 129, 40],
+    months: [12345, 50, 12345, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    total: 24740, categories: [{ name: 'Private shop', amount: 12345 }]
+  };
+  assert.deepEqual(highlights(stats), [
+    ['Purchases under $20', '64%'], ['Weekend purchases', '11%'],
+    ['Most purchases', '4-way tie'], ['Top spending month', 'Jan + Mar']
+  ]);
+  const one = Money.wrapped([row(end, 20)], end);
+  assert.deepEqual(highlights(one).map(pair => pair[1]), ['0%', '100%', 'Sunday', 'December']);
+  assert.equal(highlights({ ...stats, under20: 1 })[0][1], '<1%');
+  assert.equal(highlights({ ...stats, under20: 1038 })[0][1], '>99%');
+});

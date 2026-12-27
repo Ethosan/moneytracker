@@ -6055,11 +6055,14 @@ function wrappedLink() {
   if (!year || !allTx().some(function (t) { return Money.wrappedExpense(t, end); })) return '';
   return '<button class="wr-link" data-wrapped>' + wrapArt() + '<span>20bucks Wrapped<small>See your ' + esc(year) + ' in spending</small></span>' + wrapArrow() + '</button>';
 }
-function wrapShare(box, code) {
+function wrapShare(box, code, stats) {
   var story = $('.wr-story', box), status = $('.wr-status', story), send = $('.wr-send', story);
   var download = $('.wr-download', story), copy = $('.wr-copy-link', story), output = $('.wr-output', story);
   var caption = WrapPoster.caption(), alive = function () { return box.open && story.contains(send); };
+  var picker = $('.wr-picker', story), img = $('.wr-poster', story), selected = 0, revision = 0;
+  var cards = [{ name: 'Personality' }, { name: 'Stats', facts: WrapPoster.highlights(stats) }];
   function fallback() {
+    picker.parentElement.classList.remove('wr-native');
     send.hidden = true;
     download.hidden = false;
     copy.hidden = false;
@@ -6074,27 +6077,54 @@ function wrapShare(box, code) {
       output.select();
     }
   };
-  WrapPoster.make(code, today()).then(function (poster) {
-    if (!alive()) return;
-    var url = WrapPoster.show($('.wr-poster', story), poster);
-    box.releasePoster = function () { URL.revokeObjectURL(url); box.releasePoster = null; };
-    download.href = url;
-    download.download = poster.file.name;
-    status.textContent = '';
-    var data = { files: [poster.file], text: caption };
-    if (!navigator.share || !navigator.canShare || !navigator.canShare(data)) { fallback(); return; }
-    send.hidden = false;
-    send.onclick = async function () {
-      if (!alive() || !Wrapped.readCard(code, today())) return;
-      try { await navigator.share(data); }
-      catch (error) { if (error.name !== 'AbortError') fallback(); }
-    };
-  }).catch(function () {
-    if (!alive()) return;
-    $('.wr-preview', story).innerHTML = Wrapped.card(code, today());
-    status.textContent = 'Image unavailable. Try again.';
-    copy.hidden = false;
-  });
+  async function choose(delta) {
+    selected = (selected + delta + cards.length) % cards.length;
+    var card = cards[selected], request = ++revision;
+    function current() { return alive() && request === revision; }
+    $('b', picker).textContent = card.name;
+    $('small', picker).textContent = (selected + 1) + ' / ' + cards.length;
+    // Clear the previous action before rendering. A fast swipe must never send a stale file.
+    send.hidden = download.hidden = copy.hidden = output.hidden = img.hidden = true;
+    send.onclick = null;
+    download.removeAttribute('href');
+    status.textContent = card.url ? '' : 'Creating your card…';
+    try {
+      if (!card.pending) card.pending = WrapPoster.make(code, today(), card.facts);
+      var poster = await card.pending;
+      if (!current()) return;
+      if (!card.url) card.url = URL.createObjectURL(poster.file);
+      img.alt = poster.alt;
+      img.src = card.url;
+      await img.decode();
+      if (!current()) return;
+      img.hidden = false;
+      download.href = card.url;
+      download.download = poster.file.name;
+      status.textContent = '';
+      var data = { files: [poster.file], text: caption };
+      if (!navigator.share || !navigator.canShare || !navigator.canShare(data)) { fallback(); return; }
+      picker.parentElement.classList.add('wr-native');
+      send.hidden = false;
+      send.onclick = async function () {
+        if (!current() || !Wrapped.readCard(code, today())) return;
+        try { await navigator.share(data); }
+        catch (error) { if (current() && error.name !== 'AbortError') fallback(); }
+      };
+    } catch (error) {
+      if (!current()) return;
+      card.pending = null;
+      status.textContent = 'Image unavailable. Switch cards to retry.';
+    }
+  }
+  picker.firstElementChild.onclick = function () { choose(-1); };
+  picker.lastElementChild.onclick = function () { choose(1); };
+  box.releasePoster = function () {
+    revision++;
+    cards.forEach(function (card) { if (card.url) URL.revokeObjectURL(card.url); });
+    box.releasePoster = null;
+  };
+  choose(0);
+  return choose;
 }
 function wrapFacts(s) {
   var facts = [];
@@ -6213,7 +6243,10 @@ function wrapSlides(s, year, end, profile) {
           '<path d="M30 10L35 21L47 23L38 31L40 43L30 37L20 43L22 31L13 23L25 21Z" fill="#fff9ea"/></svg>' +
           '<div><b>' + Wrapped.awards[badge.id] + '</b><p>' + esc(badge.reason) + '</p></div></li>';
       }).join('') + '</ul></div>' });
-  slides.push({ theme: 'blue', html: '<div class="wr-sharing"><div class="wr-preview"><img hidden class="wr-poster" alt=""></div>' +
+  slides.push({ theme: 'blue', html: '<div class="wr-sharing"><div class="wr-picker" role="group" aria-label="Choose a card">' +
+    '<button aria-label="Previous card">' + wrapArrow() + '</button><span><b></b><small></small></span>' +
+    '<button aria-label="Next card">' + wrapArrow() + '</button></div>' +
+    '<div class="wr-preview"><img hidden class="wr-poster" alt=""></div>' +
     '<div class="wr-status" role="status">Creating your card…</div>' +
     '<button hidden class="wr-send">Share my card</button><a hidden class="wr-download">Save image</a>' +
     '<button hidden class="wr-copy-link">Copy caption &amp; invite link</button>' +
@@ -6227,7 +6260,7 @@ function openWrapped(animated) {
   if (!stats) { toast('Log a purchase this year to see your Wrapped.'); return; }
   var profile = Wrapped.profile(rows, S.meta.cats, end, stats);
   var code = Wrapped.encode(profile, year, DEMO);
-  var box = document.createElement('dialog'), slides, index, start;
+  var box = document.createElement('dialog'), slides, index, start, chooseCard;
   box.className = 'wr';
   box.setAttribute('aria-label', '20bucks Wrapped');
   box.innerHTML = '<div class="wr-progress" aria-hidden="true"></div><div class="wr-head"><strong>20bucks</strong>' +
@@ -6245,11 +6278,12 @@ function openWrapped(animated) {
     box.classList.toggle('wr-motion', !!motion);
     $('.wr-progress', box).innerHTML = slides.map(function (_, j) { return '<i class="' + (j <= i ? 'seen' : '') + '"></i>'; }).join('');
     story.innerHTML = '<span class="sr">Slide ' + (i + 1) + ' of ' + slides.length + '</span>' + slides[i].html;
-    if (i === slides.length - 1) wrapShare(box, code);
+    chooseCard = i === slides.length - 1 ? wrapShare(box, code, stats) : null;
+    back.innerHTML = wrapArrow() + (chooseCard ? 'Back' : '');
     if (motion && (i === 0 || slides[i].reveal || i === slides.length - 1)) story.insertAdjacentHTML('afterbegin', wrapBurst());
     if (!i && document.activeElement === back) next.focus();
     back.disabled = !i;
-    next.innerHTML = (i === slides.length - 1 ? 'Replay' : i ? 'Next' : 'Let’s go') + wrapArrow();
+    next.innerHTML = chooseCard ? 'Replay' : (i ? 'Next' : 'Let’s go') + wrapArrow();
     box.scrollTop = 0;
   }
   $('.wr-head button:last-child', box).onclick = function () { box.close(); };
@@ -6259,6 +6293,11 @@ function openWrapped(animated) {
   box.onkeydown = function (e) {
     e.stopPropagation();
     if (e.target.tagName === 'INPUT') return;
+    if (chooseCard && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      chooseCard(e.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
     if (e.key === 'ArrowRight' && index < slides.length - 1) show(index + 1, false);
     if (e.key === 'ArrowLeft' && index) show(index - 1, false);
   };
@@ -6268,7 +6307,8 @@ function openWrapped(animated) {
     var dx = start.clientX - e.changedTouches[0].clientX;
     if (Math.abs(dx) > Math.max(50, Math.abs(start.clientY - e.changedTouches[0].clientY))) {
       var dest = index + Math.sign(dx);
-      if (slides[dest]) show(dest, true);
+      if (chooseCard) chooseCard(Math.sign(dx));
+      else if (slides[dest]) show(dest, true);
     }
     start = null;
   };
