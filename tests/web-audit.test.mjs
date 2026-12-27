@@ -29,7 +29,8 @@ test("_headers carries HSTS, nosniff, Referrer-Policy, Permissions-Policy and a 
   const h = read("_headers");
   assert.match(h, /Strict-Transport-Security: max-age=31536000; includeSubDomains/);
   assert.match(h, /X-Content-Type-Options: nosniff/);
-  assert.match(h, /Referrer-Policy: /);
+  assert.match(h, /^\s*Referrer-Policy: strict-origin-when-cross-origin\s*$/m);
+  assert.match(read("netlify.toml"), /^\s*Referrer-Policy = "strict-origin-when-cross-origin"\s*$/m);
   assert.match(h, /Permissions-Policy: .*camera=\(\)/);
   const enforced = h.match(/^\s*Content-Security-Policy: (.*)$/m)[1];
   const report = h.match(/^\s*Content-Security-Policy-Report-Only: (.*)$/m)[1];
