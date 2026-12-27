@@ -71,6 +71,35 @@ var Money = (function () {
     return o;
   }
 
+  // Wrapped uses positive personal spending, before paybacks, through the local day.
+  function spendingYears(rows, today) {
+    var years = new Set();
+    rows.forEach(function (t) {
+      if (t.t === 'exp' && t.d <= today && ea(t) > 0) years.add(t.d.slice(0, 4));
+    });
+    return Array.from(years).sort().reverse();
+  }
+
+  function wrapped(rows, year, today) {
+    var days = new Set(), weekdays = Array(7).fill(0), months = Array(12).fill(0);
+    var expenses = rows.filter(function (t) {
+      return t.t === 'exp' && t.d.slice(0, 4) === year && t.d <= today && ea(t) > 0;
+    });
+    if (!expenses.length) return null;
+    expenses.forEach(function (t) {
+      days.add(t.d);
+      weekdays[new Date(t.d + 'T12:00:00').getDay()]++;
+      months[+t.d.slice(5, 7) - 1] += Math.round(ea(t) * 100);
+    });
+    var stats = monthStats(expenses);
+    var categories = Object.keys(stats.byCat).map(function (name) {
+      return { name: name, amount: r2(stats.byCat[name]) };
+    }).sort(function (a, b) { return b.amount - a.amount || a.name.localeCompare(b.name); });
+    return { days: days.size, count: expenses.length, total: r2(stats.spend), categories: categories,
+      weekdays: weekdays, months: months.map(function (v) { return v / 100; }),
+      under20: expenses.filter(function (t) { return ea(t) < 20; }).length };
+  }
+
   // Income for one month's rows, without paybacks: by category, work, other and total.
   function incomeBy(rows, cats) {
     var by = bag(), work = 0, other = 0;
@@ -550,6 +579,7 @@ var Money = (function () {
   return {
     addMonth: addMonth, cleanSub: cleanSub, priorAvg: priorAvg, monthPace: monthPace, periodStats: periodStats, weekdayAvg: weekdayAvg, inTrend: inTrend, trendAmt: trendAmt, seriesPace: seriesPace,
     trendData: trendData, lensData: lensData, monthTrading: monthTrading, tradingRuns: tradingRuns,
+    spendingYears: spendingYears, wrapped: wrapped,
     r2: r2, sum: sum, num: num, cleanTx: cleanTx, cleanDebts: cleanDebts, cleanLedger: cleanLedger, ea: ea, catKind: catKind, monthStats: monthStats, incomeBy: incomeBy, tagSpend: tagSpend,
     venueType: venueType, isClosed: isClosed, cashBasis: cashBasis, venuePnl: venuePnl,
     personBalances: personBalances, monthlyEquiv: monthlyEquiv, changeOk: changeOk,

@@ -2163,7 +2163,7 @@ function renderHome() {
   if (S.inbox.length) h += '<button class="banner" data-act="inbox"><b>' + S.inbox.length + ' statement rows to review</b><span>Tag shared rides and add them</span></button>';
   var sgN = allDoubts().length;
   if (sgN) h += '<button class="banner" data-act="suggest"><b>' + (sgN === 1 ? '1 entry looks' : sgN + ' entries look') + ' like a slip</b><span>Review the suggestions. Nothing changes until you approve.</span></button>';
-  h += haveCard();
+  h += haveCard() + wrappedLink();
   if (UI.homeMode === 'earn') h += earnHero(m, quick);
   else {
   h += '<div class="hero">' + heroToggle() + '<div class="lbl">Spent in ' + monthLabel(m, true) + ', after paybacks</div>' +
@@ -2780,6 +2780,10 @@ function localTheme() { try { return LS.getItem('ledger-theme') || ''; } catch (
 function applyTheme() { var t = localTheme(); if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
 
 function render() {
+  if (isLocked() || store.mode === 'auth' || store.mode === 'connecting') {
+    var recap = $('dialog.wr[open]');
+    if (recap) recap.close();
+  }
   if (isLocked()) { renderLock(); return; }
   // 'boot': the session check is still in flight, so there is nothing to show yet.
   // A signed-out open goes straight to the login page — the splash is earned only
@@ -6022,6 +6026,118 @@ function catColorMap() {
 function normNote(n) { return (n || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/\b(w|with|for|to|at|and)\b.*$/, '').replace(/[0-9]+/g, '').replace(/\s+/g, ' ').trim(); }
 
 // ---------- Insights: Trends, a tag lens, and the original Overview ----------
+// ---------- 20bucks Wrapped ----------
+function wrapArt() {
+  // Fan the notes from a shared pivot behind the coin.
+  var notes = ['#ff875a','#ffb7ec','#ceff5b','#faf1db','#ffb7ec'].map(function (fill, i) {
+    return '<g transform="rotate(' + (i * 24 - 48) + ' 180 224)"><g class="wr-note" style="--turn:' + (48 - i * 24) + 'deg">' +
+      '<rect x="129" y="22" width="102" height="200" rx="5" fill="' + fill + '"/>' +
+      '<path fill="none" d="M150 32H210Q210 43 221 43V200H139V43Q150 43 150 32Z"/>' +
+      '<circle cx="180" cy="123" r="33" fill="#292279"/><text x="180" y="77" fill="#191635" stroke="none" text-anchor="middle" font-size="37" font-weight="700">20</text></g></g>';
+  }).join('');
+  return '<svg class="wr-art" aria-hidden="true" viewBox="-12 0 384 268" stroke="#191635" stroke-width="3">' + notes +
+    '<g transform="rotate(-12 180 190)" fill="#ffad39"><circle cx="180" cy="198" r="63"/><circle cx="180" cy="190" r="63" fill="#ffdf55"/>' +
+    '<circle cx="180" cy="190" r="51" fill="none"/><path stroke-width="9" stroke-linecap="round" d="M165 170v13m29-13v13"/>' +
+    '<path d="M150 197Q180 243 210 197" stroke-width="6" stroke-linecap="round" fill="none"/></g>' +
+    '<path fill="#fff8df" d="M70 24Q71 52 96 54Q71 56 70 84Q68 56 44 54Q68 52 70 24ZM300 182Q303 219 336 221Q303 223 300 260Q297 223 264 221Q297 219 300 182Z"/></svg>';
+}
+function wrappedLink() {
+  var year = Money.spendingYears(allTx(), today())[0];
+  return year ? '<button class="wr-link" data-wrapped>' + wrapArt() + '<span>20bucks Wrapped<small>See your ' + esc(year) + ' in spending</small></span>' + wrapArrow() + '</button>' : '';
+}
+function wrapArrow() {
+  return '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
+}
+function wrapBars(values, labels) {
+  var peak = Math.max.apply(null, values);
+  return '<div class="wr-bars" aria-hidden="true">' + values.map(function (v, i) {
+    return '<div><i style="height:' + (v / peak * 88) + '%" class="' + (v === peak ? 'peak' : '') + '"></i>' + labels[i] + '</div>';
+  }).join('') + '</div>';
+}
+function wrapSlides(s, year, end) {
+  var count = function (n, word) { return n.toLocaleString('en-SG') + ' ' + word + (n === 1 ? '' : 's'); };
+  var pct = function (n) { return n > 0 && n < 1 ? '<1%' : n > 99 && n < 100 ? '>99%' : Math.round(n) + '%'; };
+  var slides = [];
+  function add(theme, label, title, copy, art) {
+    slides.push({ theme: theme, html: art + '<div class="wr-copy"><b>' + esc(label) + '</b><h2>' + esc(title) + '</h2><p>' + esc(copy) + '</p></div>' });
+  }
+  var through = year === end.slice(0, 4) ? ' through ' + dayLabel(end) : '';
+  add('blue', year + through, '20bucks Wrapped', 'You logged ' + count(s.count, 'expense') + ' across ' + count(s.days, 'day') + '.', wrapArt());
+  var ticket = '<div class="wr-ticket" aria-hidden="true"><strong>20bucks</strong><span>' + year + '</span><div></div></div>';
+  add('pink', 'Your share, before paybacks', money(s.total), 'That’s ' + money(s.total / s.days) + ' on average per day with spending.', ticket);
+  var top = s.categories[0];
+  var ranking = '<ol class="wr-rank">' + s.categories.slice(0, 3).map(function (c, i) {
+    return '<li><span>' + (i + 1) + '. ' + esc(plain(c.name) || c.name) + '</span><strong>' + money(c.amount) + '</strong></li>';
+  }).join('') + '</ol>';
+  add('lime', s.categories[1] && s.categories[1].amount === top.amount ? 'Tied for first' : 'Your top category',
+    plain(top.name) || top.name, pct(top.amount / s.total * 100) + ' of your spending went here.', ranking);
+  function peakSlide(values, labels, theme, label, copy) {
+    var max = Math.max.apply(null, values), winners = labels.filter(function (_, i) { return values[i] === max; });
+    add(theme, label, winners.length === 1 ? winners[0] : winners.length + '-way tie',
+      winners.length === 1 ? copy(max) : new Intl.ListFormat('en').format(winners) + ' tied at ' + (values.length === 7 ? count(max, 'purchase') : money(max)) + ' each.',
+      wrapBars(values, labels.map(function (v) { return v[0]; })));
+  }
+  if (s.days > 1) peakSlide(s.weekdays, ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+    'orange', 'Most purchases', function (n) { return count(n, 'purchase') + ' on that day of the week.'; });
+  if (s.months.filter(Boolean).length > 1) peakSlide(s.months, MONTHS_FULL, 'blue', 'Highest spending',
+    function (n) { return money(n) + ' in a single month.'; });
+  add('pink', 'The 20bucks test', pct(s.under20 / s.count * 100), 'Your share came to less than $20 on ' + s.under20 + ' of ' + count(s.count, 'purchase') + '.', wrapArt());
+  add('blue', year + ' in numbers', 'That’s a wrap.', count(s.count, 'purchase') + ' across ' + count(s.days, 'day') + '.',
+    '<div class="wr-rank"><div>Before paybacks <strong>' + money(s.total) + '</strong></div><div>Under $20 <strong>' + s.under20 + '</strong></div><div>Categories <strong>' + s.categories.length + '</strong></div></div>');
+  return slides;
+}
+function openWrapped(animated) {
+  var rows = allTx(), end = today(), years = Money.spendingYears(rows, end);
+  if (!years.length) return;
+  var box = document.createElement('dialog'), slides, index, start;
+  box.className = 'wr';
+  box.setAttribute('aria-label', '20bucks Wrapped');
+  box.innerHTML = '<div class="wr-progress" aria-hidden="true"></div><div class="wr-head"><strong>20bucks</strong>' +
+    '<select aria-label="Wrapped year">' + years.map(function (y) { return '<option>' + esc(y) + '</option>'; }).join('') + '</select>' +
+    '<button aria-label="Close Wrapped" autofocus><svg width="24" height="24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button></div>' +
+    '<div class="wr-story" aria-live="polite" aria-atomic="true"></div><div class="wr-controls"><button aria-label="Previous slide">' + wrapArrow() + '</button><button></button></div>';
+  var select = $('select', box), story = $('.wr-story', box), back = $('.wr-controls button', box), next = back.nextElementSibling;
+  function show(i, motion) {
+    index = i;
+    box.dataset.theme = slides[i].theme;
+    box.classList.toggle('wr-motion', !!motion);
+    $('.wr-progress', box).innerHTML = slides.map(function (_, j) { return '<i class="' + (j <= i ? 'seen' : '') + '"></i>'; }).join('');
+    story.innerHTML = '<span class="sr">Slide ' + (i + 1) + ' of ' + slides.length + '</span>' + slides[i].html;
+    if (!i && document.activeElement === back) next.focus();
+    back.disabled = !i;
+    next.innerHTML = (i === slides.length - 1 ? 'Replay' : i ? 'Next' : 'Let’s go') + wrapArrow();
+    box.scrollTop = 0;
+  }
+  function loadYear(motion) {
+    slides = wrapSlides(Money.wrapped(rows, select.value, end), select.value, end);
+    show(0, motion);
+  }
+  select.onchange = function () { loadYear(false); };
+  $('.wr-head button', box).onclick = function () { box.close(); };
+  box.onclose = function () { box.remove(); };
+  back.onclick = function (e) { show(index - 1, e.detail); };
+  next.onclick = function (e) { show((index + 1) % slides.length, e.detail); };
+  box.onkeydown = function (e) {
+    e.stopPropagation();
+    if (e.target === select) return;
+    if (e.key === 'ArrowRight' && index < slides.length - 1) show(index + 1, false);
+    if (e.key === 'ArrowLeft' && index) show(index - 1, false);
+  };
+  story.ontouchstart = function (e) { start = e.touches.length === 1 && e.touches[0]; };
+  story.ontouchend = function (e) {
+    if (!start) return;
+    var dx = start.clientX - e.changedTouches[0].clientX;
+    if (Math.abs(dx) > Math.max(50, Math.abs(start.clientY - e.changedTouches[0].clientY))) {
+      var dest = index + Math.sign(dx);
+      if (slides[dest]) show(dest, true);
+    }
+    start = null;
+  };
+  document.body.appendChild(box);
+  loadYear(animated);
+  box.showModal();
+}
+
 function insTabs() {
   var tag = lensTag(), v = UI.insView || 'trends';
   return '<div class="ins-tabs" role="tablist" aria-label="Insights views">' + [['trends', 'Trends'], ['lens', tag ? (isPersonTag(tag) ? 'With ' + tag : tag) : 'Tags'], ['overview', 'Overview']].map(function (x) {
@@ -6029,7 +6145,7 @@ function insTabs() {
   }).join('') + '</div>';
 }
 function renderInsights() {
-  var h = '<header class="top"><h1>Insights</h1>' + hdRight() + '</header>' + insTabs();
+  var h = '<header class="top"><h1>Insights</h1>' + hdRight() + '</header>' + wrappedLink() + insTabs();
   var v = UI.insView || 'trends';
   if (!allTx().length) return h + '<div class="empty"><p>Log or import some transactions to see insights.</p><div class="actions wrap-btns"><button class="btn sm" data-act="add-tx">Add your first spend</button><button class="btn sm ghost" data-act="stmt">Import a statement</button></div></div>';
   if (v === 'overview') return h + '<div role="tabpanel" class="ins-view ins-ov" aria-labelledby="it-overview">' + renderOverview() + '</div>';
@@ -6418,6 +6534,7 @@ function drawOverview() {
 // ---------- events ----------
 function onClick(e) {
   var t = e.target;
+  if (t.closest('[data-wrapped]')) { openWrapped(e.detail); return; }
   if (t.closest('[data-close]')) { closeSheet(); return; }
   var b;
   if ((b = t.closest('[data-tab][data-acct]'))) { UI.acct = b.dataset.acct; }
