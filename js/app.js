@@ -6054,67 +6054,57 @@ function wrappedLink() {
   if (!year || !allTx().some(function (t) { return Money.wrappedExpense(t, end); })) return '';
   return '<button class="wr-link" data-wrapped>' + wrapArt() + '<span>20bucks Wrapped<small>See your ' + esc(year) + ' in spending</small></span>' + wrapArrow() + '</button>';
 }
-function wrapCard(code) {
-  if (code.includes('.p.')) return Wrapped.card(code, today());
-  // Keep cards from the original December release readable through year-end.
-  var parts = /^(\d{4})\.(low|high|100|[1-9]?\d)\.([0-7])\.([01])$/.exec(code);
-  if (!parts || parts[1] !== Money.wrappedYear(today())) return '';
-  var day = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][+parts[3]];
-  var percent = parts[2] === 'low' ? '&lt;1' : parts[2] === 'high' ? '&gt;99' : parts[2];
-  return '<div class="wr-card"><b>' + (parts[4] === '1' ? 'Demo · ' : '') + parts[1] + ' · 20bucks Wrapped</b>' +
-    '<strong>' + percent + '%</strong>of my purchases cost me under $20.<p>' +
-    (day ? 'I logged the most purchases on ' + day + 's.' : 'Several days of the week tied for most purchases.') + '</p></div>';
-}
-function wrapLanding() {
-  var card = wrapCard(location.hash.slice(1));
-  var message = !Money.wrappedYear(today()) ? 'Wrapped returns in December.' : 'This recap is unavailable or from a past year.';
-  $('#app').innerHTML = '<main class="wr-public">' + (card && location.hash.includes('.p.') ? '' : wrapArt()) + (card || '<h1>' + message + '</h1>') +
-    '<a href="' + (Money.wrappedYear(today()) ? '?wrapped=1' : './') + '">' +
-    (Money.wrappedYear(today()) ? 'See my own Wrapped' : 'Open 20bucks') + '</a></main>';
-}
 function wrapShare(box, code) {
-  var story = $('.wr-story', box), preview = $('.wr-preview', story), status = $('.wr-status', story);
-  var invite = new URL('?wrapped=1', location.href).href;
-  var snapshot = new URL('?wrapped=card#' + code, location.href).href;
-  preview.innerHTML = wrapCard(code);
-  $('.wr-preview-btn', story).onclick = function () {
-    var viewing = box.classList.toggle('wr-viewing');
-    this.textContent = viewing ? 'Back to summary' : 'Preview & share';
-    if (!viewing) $('.wr-output', story).hidden = true;
-    status.textContent = '';
-  };
-  async function send(url, title) {
-    if (!box.open || !wrapCard(code)) return;
-    var output = $('.wr-output', story);
-    output.hidden = true;
-    status.textContent = '';
-    if (navigator.share) {
-      try { await navigator.share({ title: title, text: title, url: url }); return; }
-      catch (err) { if (err.name === 'AbortError') return; }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      status.textContent = url === invite ? 'Invite link copied.' : 'Recap link copied.';
-    } catch (err) {
-      output.hidden = false;
-      output.value = url;
-      output.select();
-      status.textContent = 'Copy the selected link.';
-    }
+  var story = $('.wr-story', box), status = $('.wr-status', story), send = $('.wr-send', story);
+  var download = $('.wr-download', story), copy = $('.wr-copy-link', story), output = $('.wr-output', story);
+  var caption = WrapPoster.caption(), alive = function () { return box.open && story.contains(send); };
+  function fallback() {
+    send.hidden = true;
+    download.hidden = false;
+    copy.hidden = false;
   }
-  $('.wr-send', story).onclick = function () { send(snapshot, 'My 20bucks Wrapped'); };
-  $('.wr-invite', story).onclick = function () { send(invite, 'What’s your 20bucks Wrapped?'); };
+  copy.onclick = async function () {
+    try {
+      await navigator.clipboard.writeText(caption);
+      status.textContent = 'Caption copied.';
+    } catch (error) {
+      output.hidden = false;
+      output.value = caption;
+      output.select();
+    }
+  };
+  WrapPoster.make(code, today()).then(function (poster) {
+    if (!alive()) return;
+    var url = WrapPoster.show($('.wr-poster', story), poster);
+    box.releasePoster = function () { URL.revokeObjectURL(url); box.releasePoster = null; };
+    download.href = url;
+    download.download = poster.file.name;
+    status.textContent = '';
+    var data = { files: [poster.file], text: caption };
+    if (!navigator.share || !navigator.canShare || !navigator.canShare(data)) { fallback(); return; }
+    send.hidden = false;
+    send.onclick = async function () {
+      if (!alive() || !Wrapped.readCard(code, today())) return;
+      try { await navigator.share(data); }
+      catch (error) { if (error.name !== 'AbortError') fallback(); }
+    };
+  }).catch(function () {
+    if (!alive()) return;
+    $('.wr-preview', story).innerHTML = Wrapped.card(code, today());
+    status.textContent = 'Image unavailable. Try again.';
+    copy.hidden = false;
+  });
 }
 function wrapFacts(s) {
   var facts = [];
-  if (s.exact20) facts.push(['Right on the money', '$20.00', 'You hit exactly $20 ' + (s.exact20 === 1 ? 'once' : s.exact20 + ' times') + '. Close, but the under-$20 club has a strict door policy.']);
-  if (s.repeats >= 4 && s.price !== 20) facts.push(['Your recurring guest star', money(s.price), 'Your part of the bill came to this exact amount ' + s.repeats + ' times. That price deserves a loyalty card.']);
-  if (s.busiestCount >= 5) facts.push(['A workout for your wallet', dayLabel(s.busiest), 'You logged ' + s.busiestCount + ' purchases in one day. Your wallet could have used a water break.']);
+  if (s.exact20) facts.push(['Right on the money', '$20.00', 'You hit exactly $20 ' + (s.exact20 === 1 ? 'once' : s.exact20 + ' times') + '. So close to the under-$20 club!']);
+  if (s.repeats >= 4 && s.price !== 20) facts.push(['Your recurring guest star', money(s.price), 'You paid this price ' + s.repeats + ' times. Loyalty card, anyone?']);
+  if (s.busiestCount >= 5) facts.push(['A workout for your wallet', dayLabel(s.busiest), 'You logged ' + s.busiestCount + ' purchases in a day. Water break?']);
   var weekends = s.weekdays[0] + s.weekdays[6];
-  if (s.count >= 20 && weekends * 2 > s.count) facts.push(['Weekend mode', 'Sat + Sun', 'Two days pulled more than half the shifts. You logged ' + weekends + ' of ' + s.count + ' purchases on weekends.']);
+  if (s.count >= 20 && weekends * 2 > s.count) facts.push(['Weekend mode', 'Sat + Sun', weekends + ' of ' + s.count + ' purchases on weekends.']);
   if (!facts.length && s.count >= 10) {
     var albums = Math.floor(s.count / 10);
-    facts.push(['Your receipts, on tour', s.count + ' tracks', 'At one song per purchase, your receipts would fill ' + albums + ' ten-track ' + (albums === 1 ? 'album.' : 'albums.')]);
+    facts.push(['Your receipts, on tour', s.count + ' tracks', 'One song per purchase fills ' + albums + ' ten-track ' + (albums === 1 ? 'album.' : 'albums.')]);
   }
   return facts.slice(0, 2);
 }
@@ -6185,13 +6175,13 @@ function wrapSlides(s, year, end, profile) {
   var through = year === end.slice(0, 4) ? ' through ' + dayLabel(end) : '';
   add('blue', year + through, '20bucks Wrapped', 'You logged ' + count(s.count, 'expense') + ' across ' + count(s.days, 'day') + '.', wrapArt());
   var ticket = '<div class="wr-ticket" aria-hidden="true"><strong>20bucks</strong><span>' + year + '</span><div></div></div>';
-  add('pink', 'Your share, before paybacks', money(s.total), 'That’s ' + money(s.total / s.days) + ' on average per day with spending.', ticket);
+  add('pink', 'Your share, before paybacks', money(s.total), money(s.total / s.days) + ' per spending day.', ticket);
   var top = s.categories[0];
   var ranking = '<ol class="wr-rank">' + s.categories.slice(0, 3).map(function (c, i) {
     return '<li><span>' + (i + 1) + '. ' + esc(plain(c.name) || c.name) + '</span><strong>' + money(c.amount) + '</strong></li>';
   }).join('') + '</ol>';
   add('lime', s.categories[1] && s.categories[1].amount === top.amount ? 'Tied for first' : 'Your top category',
-    plain(top.name) || top.name, pct(top.amount / s.total * 100) + ' of your spending went here.', ranking);
+    plain(top.name) || top.name, pct(top.amount / s.total * 100) + ' of your spending.', ranking);
   function peakSlide(values, labels, theme, label, copy) {
     var max = Math.max.apply(null, values), winners = labels.filter(function (_, i) { return values[i] === max; });
     add(theme, label, winners.length === 1 ? winners[0] : winners.length + '-way tie',
@@ -6199,12 +6189,12 @@ function wrapSlides(s, year, end, profile) {
       wrapBars(values, labels.map(function (v) { return v[0]; })));
   }
   if (s.days > 1) peakSlide(s.weekdays, ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
-    'orange', 'Most purchases', function (n) { return count(n, 'purchase') + ' on that day of the week.'; });
+    'orange', 'Most purchases', function (n) { return count(n, 'purchase'); });
   if (s.months.filter(Boolean).length > 1) peakSlide(s.months, MONTHS_FULL, 'blue', 'Highest spending',
-    function (n) { return money(n) + ' in a single month.'; });
-  var smallCopy = s.under20 ? 'You paid less than $20 for ' + s.under20.toLocaleString('en-SG') + ' of ' + count(s.count, 'purchase') + '.' : 'Every purchase cost you at least $20.';
-  if (s.under20 > 1) smallCopy += ' Those small purchases added up to ' + money(profile.smallTotal) + '.';
-  add('pink', 'Purchases under $20', pct(s.under20 / s.count * 100), smallCopy + ' For split bills, only your part counts.', wrapArt());
+    function (n) { return money(n); });
+  var smallCopy = s.under20 ? s.under20.toLocaleString('en-SG') + ' of ' + count(s.count, 'purchase') + '.' : 'Every purchase cost you at least $20.';
+  if (s.under20 > 1) smallCopy += ' ' + money(profile.smallTotal) + ' in total.';
+  add('pink', 'Purchases under $20', pct(s.under20 / s.count * 100), smallCopy + ' Split bills count only your share.', wrapArt());
   wrapFacts(s).forEach(function (fact, i) {
     add(i ? 'orange' : 'lime', fact[0], fact[1], fact[2], '<div class="wr-stamp" aria-hidden="true">' + (i ? '!!' : '?!') + '</div>');
   });
@@ -6222,13 +6212,11 @@ function wrapSlides(s, year, end, profile) {
           '<path d="M30 10L35 21L47 23L38 31L40 43L30 37L20 43L22 31L13 23L25 21Z" fill="#fff9ea"/></svg>' +
           '<div><b>' + Wrapped.awards[badge.id] + '</b><p>' + esc(badge.reason) + '</p></div></li>';
       }).join('') + '</ul></div>' });
-  add('blue', year + ' in numbers', 'That’s a wrap.', count(s.count, 'purchase') + ' across ' + count(s.days, 'day') + '.',
-    '<div class="wr-rank"><div>Before paybacks <strong>' + money(s.total) + '</strong></div><div>Under $20 <strong>' + s.under20 + '</strong></div><div>Categories <strong>' + s.categories.length + '</strong></div></div>');
-  var finale = slides[slides.length - 1];
-  finale.html = '<div class="wr-summary">' + finale.html + '</div>' +
-    '<div class="wr-sharing"><div class="wr-preview"></div><div class="wr-disclose">Anyone with the link can see this card. Only the details above are included.</div>' +
-    '<button class="wr-send">Share my card</button><button class="wr-preview-btn">Preview &amp; share</button>' +
-    '<button class="wr-invite">Invite friends to see theirs</button><input hidden readonly aria-label="Share link" class="wr-output"><div role="status" class="wr-status"></div></div>';
+  slides.push({ theme: 'blue', html: '<div class="wr-sharing"><div class="wr-preview"><img hidden class="wr-poster" alt=""></div>' +
+    '<div class="wr-status" role="status">Creating your card…</div>' +
+    '<button hidden class="wr-send">Share my card</button><a hidden class="wr-download">Save image</a>' +
+    '<button hidden class="wr-copy-link">Copy caption &amp; invite link</button>' +
+    '<input hidden readonly aria-label="Caption and invite link" class="wr-output"></div>' });
   return slides;
 }
 function openWrapped(animated) {
@@ -6248,7 +6236,7 @@ function openWrapped(animated) {
   var story = $('.wr-story', box), back = $('.wr-controls button', box), next = back.nextElementSibling;
   function show(i, motion) {
     if (Money.wrappedYear(today()) !== year) { box.close(); return; }
-    box.classList.remove('wr-viewing');
+    if (box.releasePoster) box.releasePoster();
     box.classList.toggle('wr-final', i === slides.length - 1);
     if (story.contains(document.activeElement)) next.focus();
     index = i;
@@ -6264,7 +6252,7 @@ function openWrapped(animated) {
     box.scrollTop = 0;
   }
   $('.wr-head button:last-child', box).onclick = function () { box.close(); };
-  box.onclose = function () { box.remove(); };
+  box.onclose = function () { if (box.releasePoster) box.releasePoster(); box.remove(); };
   back.onclick = function (e) { show(index - 1, e.detail); };
   next.onclick = function (e) { show((index + 1) % slides.length, e.detail); };
   box.onkeydown = function (e) {
@@ -6832,12 +6820,17 @@ function onClick(e) {
 }
 
 function boot() {
+  if (wrapRoute === 'card') return; // The early link handler forwards legacy cards.
+  if (wrapPending) {
+    var clean = new URL(location.href);
+    clean.searchParams.delete('wrapped');
+    try { history.replaceState(history.state, '', clean.href); } catch (err) {}
+  }
   var season = Money.wrappedYear(today());
   function checkSeason() {
     var current = Money.wrappedYear(today());
     if (current === season) return;
     season = current;
-    if (wrapRoute === 'card') { wrapLanding(); return; }
     var recap = $('dialog.wr[open]');
     if (recap) recap.close();
     render();
@@ -6850,11 +6843,6 @@ function boot() {
   }
   checkMidnight();
   document.addEventListener('visibilitychange', checkSeason);
-  if (wrapRoute === 'card') {
-    wrapLanding();
-    window.addEventListener('hashchange', wrapLanding);
-    return;
-  }
   dlg = $('#sheet');
   // a tap beside a sheet (or Esc) shouldn't throw away an entry you've started typing
   dlg.addEventListener('click', function (e) { if (e.target === dlg) { if (dlg.dataset.dirty && !confirm('Discard this entry?')) return; closeSheet(); } });

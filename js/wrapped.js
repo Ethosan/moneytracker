@@ -57,35 +57,35 @@ var Wrapped = (function () {
     // Specific patterns come first. The comparisons use personal spending before paybacks.
     if (s.count >= 10 && s.days >= 4) {
       if (paired.length >= 6 && saved >= 6 && saved * 4 >= paired.length * 3 && total * 10 <= income * 7)
-        match('squirrel', 'Your logged spending stayed at or below 70% of your earnings in ' + saved + ' months. That’s quite a stash of acorns.');
+        match('squirrel', 'You spent 70% or less of your earnings in ' + saved + ' months.');
       if (s.count >= 20 && topThree * 2 >= total)
         match('whale', 'Three purchases made up at least half of your spending. That’s a big splash.');
       if (active.length >= 6 && Math.round(peak * 100) * 100 >= total * 35)
         match('seasonal', 'One month accounted for at least 35% of your spending. Your wallet had a peak season.');
       if (large >= 5 && large * 4 >= s.count)
-        match('spender', 'You spent $100 or more on ' + large + ' of your ' + s.count + ' purchases. Your receipts think big.');
+        match('spender', large + ' of your ' + s.count + ' purchases cost $100 or more.');
       if (s.count >= 20 && weekend * 2 > s.count)
-        match('owl', 'More than half your purchases landed on Saturday or Sunday. Your wallet loves a weekend.');
+        match('owl', 'Over half your purchases happened on weekends.');
       if (/^[^a-z0-9]*(food(?: (?:&|and) (?:drinks?|beverages?))?|dining(?: out)?|restaurants?|meals?|eating out)$/i.test(s.categories[0].name) &&
           Math.round(s.categories[0].amount * 100) * 100 >= total * 35 && (!s.categories[1] || s.categories[0].amount > s.categories[1].amount))
-        match('foodie', 'Food was your top category and accounted for at least 35% of your spending. The menu had your attention.');
+        match('foodie', 'Food took first place with at least 35% of spending.');
       if (repeatedDays.size >= 5 && s.repeats * 5 >= s.count)
-        match('habit', 'The same price popped up on ' + repeatedDays.size + ' different days. Your wallet knows the routine.');
+        match('habit', 'The same price popped up on ' + repeatedDays.size + ' different days.');
       if (s.count >= 20 && s.under20 * 5 >= s.count * 3)
-        match('treats', 'At least six in ten purchases cost you under $20. Your superpower is spotting a little treat.');
+        match('treats', 'At least six in ten purchases cost under $20.');
       if (gap >= 30 && active.length >= 3)
-        match('ghost', 'You had a ' + gap + '-day gap between recorded purchases. A little mystery in the ledger.');
+        match('ghost', 'You had a ' + gap + '-day gap between recorded purchases.');
       if (active.length >= 6 && s.count <= 4 * active.length && s.total <= 100 * active.length)
-        match('minimal', 'In months with spending, you averaged four purchases or fewer and spent $100 or less on average. Short receipts!');
+        match('minimal', 'You averaged at most four purchases and $100 per active month.');
       if (active.length >= 6 && Math.round(peak * 100) >= Math.round(Math.min.apply(null, active) * 100) * 3)
-        match('coaster', 'You spent at least three times as much in your biggest month as in your smallest month with spending. Whee!');
+        match('coaster', 'Your peak month cost at least triple your lowest active month.');
       if (s.categories.length >= 4 && Math.round(s.categories[0].amount * 100) * 100 <= total * 35)
-        match('steady', 'You spread your spending across ' + s.categories.length + ' categories. No single one took more than 35%.');
+        match('steady', 'No category took more than 35% of your spending.');
       if (s.categories.length >= 3)
-        match('explorer', 'You explored ' + s.categories.length + ' spending categories. Your receipts have a travel itinerary.');
+        match('explorer', 'You explored ' + s.categories.length + ' spending categories.');
     }
-    if (!matches.length && s.count >= 10 && s.days >= 4) match('habit', 'You kept your purchases within ' + (s.categories.length === 1 ? 'one category' : 'two categories') + '. Your wallet knows its favourite stops.');
-    if (!matches.length) match('chick', 'Every story starts with a receipt. Your next few purchases could change your character.');
+    if (!matches.length && s.count >= 10 && s.days >= 4) match('habit', 'You kept your purchases within ' + (s.categories.length === 1 ? 'one category' : 'two categories') + '.');
+    if (!matches.length) match('chick', 'A few more purchases could change your character.');
 
     if (s.count >= 1000) award('taps', 'You logged at least 1,000 purchases.');
     if (s.under20 >= 500) award('treats', 'At least 500 purchases cost you under $20.');
@@ -207,7 +207,7 @@ var Wrapped = (function () {
     return [year, 'p', profile.traits.map(function (t) { return t.id; }).join('-'),
       profile.badges.map(function (b) { return b.id; }).join('-'), demo ? '1' : '0'].join('.');
   }
-  function card(code, end) {
+  function readCard(code, end) {
     var parts = /^(\d{4})\.p\.([a-z]+(?:-[a-z]+)?)\.([a-z]+(?:-[a-z]+){0,2})\.([01])$/.exec(code);
     if (!parts || parts[1] !== Money.wrappedYear(end)) return '';
     var ids = parts[2].split('-'), badges = parts[3].split('-');
@@ -215,9 +215,24 @@ var Wrapped = (function () {
       return new Set(list).size === list.length && list.every(function (id) { return Object.prototype.hasOwnProperty.call(dictionary, id); });
     }
     if (!valid(ids, names) || !valid(badges, awards)) return '';
-    return '<div class="wr-card wr-id"><b>' + (parts[4] === '1' ? 'Demo · ' : '') + parts[1] + ' · 20bucks Wrapped</b>' +
+    return { ids: ids, badges: badges, demo: parts[4] === '1', year: parts[1] };
+  }
+  function card(code, end) {
+    if (!code.includes('.p.')) {
+      var old = /^(\d{4})\.(low|high|100|[1-9]?\d)\.([0-7])\.([01])$/.exec(code);
+      if (!old || old[1] !== Money.wrappedYear(end)) return '';
+      var day = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][+old[3]];
+      var pct = old[2] === 'low' ? '&lt;1' : old[2] === 'high' ? '&gt;99' : old[2];
+      return '<div class="wr-card"><b>' + (old[4] === '1' ? 'Demo · ' : '') + old[1] + ' · 20bucks Wrapped</b>' +
+        '<strong>' + pct + '%</strong>of my purchases cost me under $20.<p>' +
+        (day ? 'Most purchases on ' + day + 's.' : 'Several days tied for first.') + '</p></div>';
+    }
+    var info = readCard(code, end);
+    if (!info) return '';
+    var ids = info.ids, badges = info.badges;
+    return '<div class="wr-card wr-id"><b>' + (info.demo ? 'Demo · ' : '') + info.year + ' · 20bucks Wrapped</b>' +
       avatar(ids[0]) + '<strong>' + names[ids[0]] + '</strong>' + (ids[1] ? '<p>Runner-up · ' + names[ids[1]] + '</p>' : '') +
       '<ul>' + badges.map(function (id) { return '<li>' + awards[id] + '</li>'; }).join('') + '</ul></div>';
   }
-  return { profile: profile, names: names, awards: awards, avatar: avatar, encode: encode, card: card };
+  return { profile: profile, names: names, awards: awards, avatar: avatar, encode: encode, readCard: readCard, card: card };
 })();
