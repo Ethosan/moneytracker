@@ -5,6 +5,8 @@
 // your real copy: everything it stores goes to this tab's sessionStorage under names of its own,
 // so it is gone when the tab closes, and the demo never talks to Supabase.
 var DEMO = /(^|&)demo(=|&|$)/.test(location.search.slice(1));
+var wrapRoute = new URLSearchParams(location.search).get('wrapped');
+var wrapPending = wrapRoute === '1';
 // Capture the entry URL before the auth library consumes an email callback.
 var homeVisit = (location.pathname === '/' || location.pathname === '/index.html') &&
   !location.hash && Array.from(new URLSearchParams(location.search).keys()).every(function (key) {
@@ -829,7 +831,8 @@ function loadTurnstile(done) {
   document.head.appendChild(s);
 }
 function renderLogin() {
-  return '<main class=\"login\"><div class=\"hero\"><div class=\"lbl\">20bucks</div><h1 class=\"big\">Sign in</h1><div class=\"sub\">Your data syncs to your own private account. No password needed.</div></div>' +
+  return '<main class="login"><div class="hero"><div class="lbl">20bucks</div><h1 class="big">Sign in</h1><div class="sub">' +
+    (wrapPending ? (Money.wrappedYear(today()) ? 'Sign in to see your own 20bucks Wrapped.' : 'Wrapped returns in December.') : 'Your data syncs to your own private account. No password needed.') + '</div></div>' +
     '<div class=\"panel\">' + ((window.LEDGER_CONFIG || {}).googleClientId ? '<div id=\"gbtn\" class=\"gbtn\"></div><div class=\"or\"><span>or use email</span></div>' : '') + '<label class=\"f\" for=\"em\">Email</label><input class=\"t\" id=\"em\" type=\"email\" autocomplete=\"email\" placeholder=\"you@example.com\">' +
     '<div id=\"codebox\" hidden><label class=\"f\" for=\"code\">Code from the email</label><input class=\"t\" id=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"8\" placeholder=\"123456\"></div>' +
     '<p class=\"neg\" id=\"lerr\" role=\"alert\"></p>' + ((window.LEDGER_CONFIG || {}).turnstileSiteKey ? '<div id=\"cfts\" class=\"cfts\"></div>' : '') +
@@ -2815,6 +2818,11 @@ function render() {
   $('#app').innerHTML = '<main class="tab-' + UI.tab + (arrive ? ' arrive' : '') + '">' + v + '</main>' + nav();
   if (failed) { setSync(store.mode === 'cloud' ? 'Synced' : ''); return; }
   setSync(syncText);
+  if (wrapPending) {
+    wrapPending = false;
+    if (Money.wrappedYear(today())) openWrapped(false);
+    else toast('Wrapped returns in December.');
+  }
   document.querySelectorAll('[data-fold]').forEach(function (d) {
     d.addEventListener('toggle', function () { UI.folds[d.dataset.fold] = d.open; });
   });
@@ -6042,8 +6050,119 @@ function wrapArt() {
     '<path fill="#fff8df" d="M70 24Q71 52 96 54Q71 56 70 84Q68 56 44 54Q68 52 70 24ZM300 182Q303 219 336 221Q303 223 300 260Q297 223 264 221Q297 219 300 182Z"/></svg>';
 }
 function wrappedLink() {
-  var year = Money.spendingYears(allTx(), today())[0];
-  return year ? '<button class="wr-link" data-wrapped>' + wrapArt() + '<span>20bucks Wrapped<small>See your ' + esc(year) + ' in spending</small></span>' + wrapArrow() + '</button>' : '';
+  var end = today(), year = Money.wrappedYear(end);
+  if (!year || !allTx().some(function (t) { return Money.wrappedExpense(t, end); })) return '';
+  return '<button class="wr-link" data-wrapped>' + wrapArt() + '<span>20bucks Wrapped<small>See your ' + esc(year) + ' in spending</small></span>' + wrapArrow() + '</button>';
+}
+// A shared snapshot contains only the year, rounded percentage, weekday index and demo flag.
+// Keep it in the URL fragment so opening it needs neither a ledger lookup nor a server write.
+function wrapSnapshot(s, year) {
+  var max = Math.max.apply(null, s.weekdays), day = s.weekdays.indexOf(max);
+  if (s.weekdays.lastIndexOf(max) !== day) day = 7;
+  var raw = s.under20 * 100 / s.count;
+  var percent = raw > 0 && raw < 1 ? 'low' : raw > 99 && raw < 100 ? 'high' : String(Math.round(raw));
+  return [year, percent, day, DEMO ? 1 : 0].join('.');
+}
+function wrapCard(code) {
+  var parts = /^(\d{4})\.(low|high|100|[1-9]?\d)\.([0-7])\.([01])$/.exec(code);
+  if (!parts || parts[1] !== Money.wrappedYear(today())) return '';
+  var day = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][+parts[3]];
+  var percent = parts[2] === 'low' ? '&lt;1' : parts[2] === 'high' ? '&gt;99' : parts[2];
+  return '<div class="wr-card"><b>' + (parts[4] === '1' ? 'Demo · ' : '') + parts[1] + ' · 20bucks Wrapped</b>' +
+    '<strong>' + percent + '%</strong>of my purchases cost me under $20.<p>' +
+    (day ? 'I logged the most purchases on ' + day + 's.' : 'Several days of the week tied for most purchases.') + '</p></div>';
+}
+function wrapLanding() {
+  var card = wrapCard(location.hash.slice(1));
+  var message = !Money.wrappedYear(today()) ? 'Wrapped returns in December.' : 'This recap is unavailable or from a past year.';
+  $('#app').innerHTML = '<main class="wr-public">' + wrapArt() + (card || '<h1>' + message + '</h1>') +
+    '<a href="' + (Money.wrappedYear(today()) ? '?wrapped=1' : './') + '">' +
+    (Money.wrappedYear(today()) ? 'See my own Wrapped' : 'Open 20bucks') + '</a></main>';
+}
+function wrapShare(box, code) {
+  var story = $('.wr-story', box), preview = $('.wr-preview', story), status = $('.wr-status', story);
+  var invite = new URL('?wrapped=1', location.href).href;
+  var snapshot = new URL('?wrapped=card#' + code, location.href).href;
+  preview.innerHTML = wrapCard(code);
+  $('.wr-preview-btn', story).onclick = function () {
+    var viewing = box.classList.toggle('wr-viewing');
+    this.textContent = viewing ? 'Back to summary' : 'Preview & share';
+    if (!viewing) $('.wr-output', story).hidden = true;
+    status.textContent = '';
+  };
+  async function send(url, title) {
+    if (!box.open || !wrapCard(code)) return;
+    var output = $('.wr-output', story);
+    output.hidden = true;
+    status.textContent = '';
+    if (navigator.share) {
+      try { await navigator.share({ title: title, text: title, url: url }); return; }
+      catch (err) { if (err.name === 'AbortError') return; }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      status.textContent = url === invite ? 'Invite link copied.' : 'Recap link copied.';
+    } catch (err) {
+      output.hidden = false;
+      output.value = url;
+      output.select();
+      status.textContent = 'Copy the selected link.';
+    }
+  }
+  $('.wr-send', story).onclick = function () { send(snapshot, 'My 20bucks Wrapped'); };
+  $('.wr-invite', story).onclick = function () { send(invite, 'What’s your 20bucks Wrapped?'); };
+}
+function wrapFacts(s) {
+  var facts = [];
+  if (s.exact20) facts.push(['Right on the money', '$20.00', 'You hit exactly $20 ' + (s.exact20 === 1 ? 'once' : s.exact20 + ' times') + '. Close, but the under-$20 club has a strict door policy.']);
+  if (s.repeats >= 4 && s.price !== 20) facts.push(['Your recurring guest star', money(s.price), 'Your part of the bill came to this exact amount ' + s.repeats + ' times. That price deserves a loyalty card.']);
+  if (s.busiestCount >= 5) facts.push(['A workout for your wallet', dayLabel(s.busiest), 'You logged ' + s.busiestCount + ' purchases in one day. Your wallet could have used a water break.']);
+  var weekends = s.weekdays[0] + s.weekdays[6];
+  if (s.count >= 20 && weekends * 2 > s.count) facts.push(['Weekend mode', 'Sat + Sun', 'Two days pulled more than half the shifts. You logged ' + weekends + ' of ' + s.count + ' purchases on weekends.']);
+  if (!facts.length && s.count >= 10) {
+    var albums = Math.floor(s.count / 10);
+    facts.push(['Your receipts, on tour', s.count + ' tracks', 'At one song per purchase, your receipts would fill ' + albums + ' ten-track ' + (albums === 1 ? 'album.' : 'albums.')]);
+  }
+  return facts.slice(0, 2);
+}
+function wrapMusic(box) {
+  var audio = new Audio(), button = $('.wr-sound', box), enabled = false;
+  audio.loop = true;
+  function update(event) {
+    button.setAttribute('aria-pressed', String(enabled));
+    button.setAttribute('aria-label', enabled ? 'Mute music' : 'Play music');
+    button.title = button.getAttribute('aria-label');
+    if (!enabled || (event && event.type === 'pagehide') || document.hidden || !box.open) { audio.pause(); return; }
+    if (!audio.src) audio.src = 'js/wrapped.mp3';
+    audio.play().catch(function (error) {
+      if (error.name === 'AbortError' || !box.open || !enabled) return;
+      enabled = false;
+      update();
+      $('.wr-audio-status', box).textContent = 'Music unavailable';
+    });
+  }
+  button.onclick = function () {
+    $('.wr-audio-status', box).textContent = '';
+    enabled = !enabled;
+    update();
+  };
+  document.addEventListener('visibilitychange', update);
+  window.addEventListener('pagehide', update);
+  box.addEventListener('close', function () {
+    document.removeEventListener('visibilitychange', update);
+    window.removeEventListener('pagehide', update);
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  });
+  update();
+}
+function wrapBurst() {
+  var strips = '';
+  for (var i = 0; i < 24; i++) {
+    strips += '<i style="--angle:' + i * 15 + 'deg;--reach:' + (110 + (i * 37) % 130) + 'px"></i>';
+  }
+  return '<div class="wr-burst" aria-hidden="true">' + strips + '</div>';
 }
 function wrapArrow() {
   return '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
@@ -6081,45 +6200,57 @@ function wrapSlides(s, year, end) {
     'orange', 'Most purchases', function (n) { return count(n, 'purchase') + ' on that day of the week.'; });
   if (s.months.filter(Boolean).length > 1) peakSlide(s.months, MONTHS_FULL, 'blue', 'Highest spending',
     function (n) { return money(n) + ' in a single month.'; });
-  add('pink', 'The 20bucks test', pct(s.under20 / s.count * 100), 'Your share came to less than $20 on ' + s.under20 + ' of ' + count(s.count, 'purchase') + '.', wrapArt());
+  add('pink', 'Purchases under $20', pct(s.under20 / s.count * 100), 'You paid less than $20 for ' + s.under20.toLocaleString('en-SG') + ' of ' + count(s.count, 'purchase') + '. For split bills, only your part counts.', wrapArt());
+  wrapFacts(s).forEach(function (fact, i) {
+    add(i ? 'orange' : 'lime', fact[0], fact[1], fact[2], '<div class="wr-stamp" aria-hidden="true">' + (i ? '!!' : '?!') + '</div>');
+  });
   add('blue', year + ' in numbers', 'That’s a wrap.', count(s.count, 'purchase') + ' across ' + count(s.days, 'day') + '.',
     '<div class="wr-rank"><div>Before paybacks <strong>' + money(s.total) + '</strong></div><div>Under $20 <strong>' + s.under20 + '</strong></div><div>Categories <strong>' + s.categories.length + '</strong></div></div>');
+  var finale = slides[slides.length - 1];
+  finale.html = '<div class="wr-summary">' + finale.html + '</div>' +
+    '<div class="wr-sharing"><div class="wr-preview"></div><div class="wr-disclose">Anyone with the link can see this card. Only the details above are included.</div>' +
+    '<button class="wr-send">Share my card</button><button class="wr-preview-btn">Preview &amp; share</button>' +
+    '<button class="wr-invite">Invite friends to see theirs</button><input hidden readonly aria-label="Share link" class="wr-output"><div role="status" class="wr-status"></div></div>';
   return slides;
 }
 function openWrapped(animated) {
-  var rows = allTx(), end = today(), years = Money.spendingYears(rows, end);
-  if (!years.length) return;
+  var end = today(), year = Money.wrappedYear(end);
+  if (!year || isLocked() || $('dialog.wr[open]')) return;
+  var stats = Money.wrapped(allTx(), end);
+  if (!stats) { toast('Log a purchase this year to see your Wrapped.'); return; }
+  var code = wrapSnapshot(stats, year);
   var box = document.createElement('dialog'), slides, index, start;
   box.className = 'wr';
   box.setAttribute('aria-label', '20bucks Wrapped');
   box.innerHTML = '<div class="wr-progress" aria-hidden="true"></div><div class="wr-head"><strong>20bucks</strong>' +
-    '<select aria-label="Wrapped year">' + years.map(function (y) { return '<option>' + esc(y) + '</option>'; }).join('') + '</select>' +
+    '<span class="wr-audio-status" role="status"></span><button class="wr-sound"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="wr-off" d="m16 9 6 6m0-6-6 6"/><path class="wr-on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>' +
     '<button aria-label="Close Wrapped" autofocus><svg width="24" height="24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button></div>' +
     '<div class="wr-story" aria-live="polite" aria-atomic="true"></div><div class="wr-controls"><button aria-label="Previous slide">' + wrapArrow() + '</button><button></button></div>';
-  var select = $('select', box), story = $('.wr-story', box), back = $('.wr-controls button', box), next = back.nextElementSibling;
+  var story = $('.wr-story', box), back = $('.wr-controls button', box), next = back.nextElementSibling;
   function show(i, motion) {
+    if (Money.wrappedYear(today()) !== year) { box.close(); return; }
+    box.classList.remove('wr-viewing');
+    box.classList.toggle('wr-final', i === slides.length - 1);
+    if (story.contains(document.activeElement)) next.focus();
     index = i;
     box.dataset.theme = slides[i].theme;
     box.classList.toggle('wr-motion', !!motion);
     $('.wr-progress', box).innerHTML = slides.map(function (_, j) { return '<i class="' + (j <= i ? 'seen' : '') + '"></i>'; }).join('');
     story.innerHTML = '<span class="sr">Slide ' + (i + 1) + ' of ' + slides.length + '</span>' + slides[i].html;
+    if (i === slides.length - 1) wrapShare(box, code);
+    if (motion && (i === 0 || i === slides.length - 1)) story.insertAdjacentHTML('afterbegin', wrapBurst());
     if (!i && document.activeElement === back) next.focus();
     back.disabled = !i;
     next.innerHTML = (i === slides.length - 1 ? 'Replay' : i ? 'Next' : 'Let’s go') + wrapArrow();
     box.scrollTop = 0;
   }
-  function loadYear(motion) {
-    slides = wrapSlides(Money.wrapped(rows, select.value, end), select.value, end);
-    show(0, motion);
-  }
-  select.onchange = function () { loadYear(false); };
-  $('.wr-head button', box).onclick = function () { box.close(); };
+  $('.wr-head button:last-child', box).onclick = function () { box.close(); };
   box.onclose = function () { box.remove(); };
   back.onclick = function (e) { show(index - 1, e.detail); };
   next.onclick = function (e) { show((index + 1) % slides.length, e.detail); };
   box.onkeydown = function (e) {
     e.stopPropagation();
-    if (e.target === select) return;
+    if (e.target.tagName === 'INPUT') return;
     if (e.key === 'ArrowRight' && index < slides.length - 1) show(index + 1, false);
     if (e.key === 'ArrowLeft' && index) show(index - 1, false);
   };
@@ -6134,8 +6265,10 @@ function openWrapped(animated) {
     start = null;
   };
   document.body.appendChild(box);
-  loadYear(animated);
+  slides = wrapSlides(stats, year, end);
+  show(0, animated);
   box.showModal();
+  wrapMusic(box);
 }
 
 function insTabs() {
@@ -6680,6 +6813,29 @@ function onClick(e) {
 }
 
 function boot() {
+  var season = Money.wrappedYear(today());
+  function checkSeason() {
+    var current = Money.wrappedYear(today());
+    if (current === season) return;
+    season = current;
+    if (wrapRoute === 'card') { wrapLanding(); return; }
+    var recap = $('dialog.wr[open]');
+    if (recap) recap.close();
+    render();
+  }
+  function checkMidnight() {
+    checkSeason();
+    var tomorrow = new Date();
+    tomorrow.setHours(24, 0, 0, 50);
+    setTimeout(checkMidnight, Math.max(1000, tomorrow - Date.now()));
+  }
+  checkMidnight();
+  document.addEventListener('visibilitychange', checkSeason);
+  if (wrapRoute === 'card') {
+    wrapLanding();
+    window.addEventListener('hashchange', wrapLanding);
+    return;
+  }
   dlg = $('#sheet');
   // a tap beside a sheet (or Esc) shouldn't throw away an entry you've started typing
   dlg.addEventListener('click', function (e) { if (e.target === dlg) { if (dlg.dataset.dirty && !confirm('Discard this entry?')) return; closeSheet(); } });

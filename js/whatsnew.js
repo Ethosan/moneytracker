@@ -3,8 +3,11 @@
 // release; fixes go in as one "Bug fixes and polish." line (what was fixed belongs in the commit log).
 // `v` is the version range the entry spans; releases before 1.3 had no version number, so it is empty.
 var WHATS_NEW = [
+  { d: '2026-12-27', v: '1.13.0', title: 'December is Wrapped season', items: [
+    'Open this year’s story in December. Tap the speaker for music, discover surprising spending habits and preview a card to share. A separate invite opens your friend’s own Wrapped.'
+  ] },
   { d: '2026-12-27', v: '1.12.0', title: '20bucks Wrapped', items: [
-    'Open Wrapped from Month or Insights to see your year in spending, your top categories and how often your share came in under $20. Pick a year to revisit an earlier one.'
+    'Open Wrapped from Month or Insights to see your year in spending, your top categories and how often your share came in under $20.'
   ] },
   { d: '2026-12-03', v: '1.11.1', title: 'A new front door', items: [
     'When signed out, open 20bucks to see the product preview, try the demo or sign in. Opening the site while signed in takes you straight to your ledger.'

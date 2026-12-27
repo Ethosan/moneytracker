@@ -72,30 +72,36 @@ var Money = (function () {
   }
 
   // Wrapped uses positive personal spending, before paybacks, through the local day.
-  function spendingYears(rows, today) {
-    var years = new Set();
-    rows.forEach(function (t) {
-      if (t.t === 'exp' && t.d <= today && ea(t) > 0) years.add(t.d.slice(0, 4));
-    });
-    return Array.from(years).sort().reverse();
+  function wrappedYear(today) {
+    return today.slice(5, 7) === '12' ? today.slice(0, 4) : '';
   }
 
-  function wrapped(rows, year, today) {
-    var days = new Set(), weekdays = Array(7).fill(0), months = Array(12).fill(0);
-    var expenses = rows.filter(function (t) {
-      return t.t === 'exp' && t.d.slice(0, 4) === year && t.d <= today && ea(t) > 0;
-    });
+  function wrappedExpense(t, today) {
+    return t.t === 'exp' && t.d.slice(0, 4) === wrappedYear(today) && t.d <= today && ea(t) > 0;
+  }
+
+  function wrapped(rows, today) {
+    if (!wrappedYear(today)) return null;
+    var weekdays = Array(7).fill(0), months = Array(12).fill(0);
+    var prices = new Map(), dates = new Map();
+    var expenses = rows.filter(function (t) { return wrappedExpense(t, today); });
     if (!expenses.length) return null;
     expenses.forEach(function (t) {
-      days.add(t.d);
       weekdays[new Date(t.d + 'T12:00:00').getDay()]++;
-      months[+t.d.slice(5, 7) - 1] += Math.round(ea(t) * 100);
+      var cents = Math.round(ea(t) * 100);
+      months[+t.d.slice(5, 7) - 1] += cents;
+      prices.set(cents, (prices.get(cents) || 0) + 1);
+      dates.set(t.d, (dates.get(t.d) || 0) + 1);
     });
     var stats = monthStats(expenses);
     var categories = Object.keys(stats.byCat).map(function (name) {
       return { name: name, amount: r2(stats.byCat[name]) };
     }).sort(function (a, b) { return b.amount - a.amount || a.name.localeCompare(b.name); });
-    return { days: days.size, count: expenses.length, total: r2(stats.spend), categories: categories,
+    var recurring = Array.from(prices).sort(function (a, b) { return b[1] - a[1] || a[0] - b[0]; })[0];
+    var busiest = Array.from(dates).sort(function (a, b) { return b[1] - a[1] || a[0].localeCompare(b[0]); })[0];
+    return { days: dates.size, count: expenses.length, total: r2(stats.spend), categories: categories,
+      price: recurring[0] / 100, repeats: recurring[1], exact20: prices.get(2000) || 0,
+      busiest: busiest[0], busiestCount: busiest[1],
       weekdays: weekdays, months: months.map(function (v) { return v / 100; }),
       under20: expenses.filter(function (t) { return ea(t) < 20; }).length };
   }
@@ -579,7 +585,7 @@ var Money = (function () {
   return {
     addMonth: addMonth, cleanSub: cleanSub, priorAvg: priorAvg, monthPace: monthPace, periodStats: periodStats, weekdayAvg: weekdayAvg, inTrend: inTrend, trendAmt: trendAmt, seriesPace: seriesPace,
     trendData: trendData, lensData: lensData, monthTrading: monthTrading, tradingRuns: tradingRuns,
-    spendingYears: spendingYears, wrapped: wrapped,
+    wrappedYear: wrappedYear, wrappedExpense: wrappedExpense, wrapped: wrapped,
     r2: r2, sum: sum, num: num, cleanTx: cleanTx, cleanDebts: cleanDebts, cleanLedger: cleanLedger, ea: ea, catKind: catKind, monthStats: monthStats, incomeBy: incomeBy, tagSpend: tagSpend,
     venueType: venueType, isClosed: isClosed, cashBasis: cashBasis, venuePnl: venuePnl,
     personBalances: personBalances, monthlyEquiv: monthlyEquiv, changeOk: changeOk,
