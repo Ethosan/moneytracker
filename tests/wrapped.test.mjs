@@ -58,22 +58,16 @@ test('Funny facts count repeated prices, exact twenties and busy days using pers
   assert.equal(s.under20, 4);
 });
 
-test('Shared cards use a fixed set of fields, expire and reject arbitrary text', () => {
-  const source = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  const scope = { Money, today: () => end, DEMO: false };
-  vm.runInNewContext(source.slice(source.indexOf('function wrapCard('), source.indexOf('function wrapLanding(')), scope);
+test('Earlier percentage cards still expire and reject malformed links', () => {
   const code = '2026.64.6.0';
-  assert.match(scope.wrapCard(code), /64%/);
-  assert.match(scope.wrapCard(code), /Saturdays/);
+  assert.match(ctx.Wrapped.card(code, end), /64%/);
+  assert.match(ctx.Wrapped.card(code, end), /Saturdays/);
   for (const invalid of ['2025.64.6.0', '2026.101.0.0', '2026.64.8.0', code + '<script>']) {
-    assert.equal(scope.wrapCard(invalid), '');
+    assert.equal(ctx.Wrapped.card(invalid, end), '');
   }
-  scope.today = () => '2026-11-30';
-  assert.equal(scope.wrapCard(code), '');
-  scope.today = () => '2027-12-01';
-  assert.equal(scope.wrapCard(code), '');
+  assert.equal(ctx.Wrapped.card(code, '2026-11-30'), '');
+  assert.equal(ctx.Wrapped.card(code, '2027-12-01'), '');
 });
-
 for (const file of ['dates', 'wrapped']) {
   vm.runInNewContext(fs.readFileSync(new URL('../js/' + file + '.js', import.meta.url), 'utf8'), ctx);
 }
@@ -143,5 +137,43 @@ test('Personality cards expose only known character and award IDs, including for
     assert.match(Wrapped.avatar(id), /<svg/);
     assert.doesNotMatch(Wrapped.avatar(id), /undefined/);
     assert.ok(Wrapped.card('2026.p.' + id + '.debut.0', end));
+  }
+});
+
+test('The screenshot link resolves to the same card and new captions contain only the invite', () => {
+  const location = { origin: 'https://20bucks.ethantam.dev', search: '?wrapped=card&v=1.14.0',
+    hash: '#2026.p.squirrel-foodie.repeat-streak-peak.1', replace(url) { this.redirect = url; } };
+  const browser = { URL, URLSearchParams, location };
+  for (const file of ['links', 'poster']) {
+    vm.runInNewContext(fs.readFileSync(new URL('../wrapped/' + file + '.js', import.meta.url), 'utf8'), browser);
+  }
+  assert.equal(location.redirect, 'https://20bucks.ethantam.dev/wrapped/#2026daf-ehg');
+  const original = browser.WrapLinks.expand(new URL(location.redirect).hash.slice(1));
+  assert.equal(original, location.hash.slice(1));
+  assert.match(Wrapped.card(original, end), /The Squirrel/);
+  assert.equal(browser.WrapPoster.caption(), 'Here’s my 20bucks Wrapped! Check yours at https://20bucks.ethantam.dev/wrapped/');
+  for (const id of Object.keys(Wrapped.names)) {
+    for (const medal of Object.keys(Wrapped.awards)) {
+      const code = '2026.p.' + id + '.' + medal + '.0';
+      const token = browser.WrapLinks.compact(code);
+      assert.ok(token.length < code.length);
+      assert.equal(browser.WrapLinks.expand(token), code);
+    }
+  }
+});
+
+test('Wrapped page and app request the same version as the offline cache', () => {
+  const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const version = JSON.parse(read('package.json')).version;
+  const sw = read('sw.js');
+  assert.ok(sw.includes("const CACHE = 'ledger-" + version + "'"));
+  assert.doesNotMatch(sw, /ignoreSearch:\s*true/);
+  for (const page of ['index.html', 'wrapped/index.html']) {
+    for (const [, src] of read(page).matchAll(/(?:src|href)="([^"/][^"]*\.(?:css|js)[^"]*)"/g)) {
+      assert.ok(src.endsWith('?v=' + version), src);
+      const url = new URL(src, 'https://localhost/' + page);
+      assert.ok(sw.includes("'." + url.pathname + "'"), src);
+      assert.ok(read(url.pathname.slice(1)).length > 0);
+    }
   }
 });

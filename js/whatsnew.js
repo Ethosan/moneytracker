@@ -3,6 +3,9 @@
 // release; fixes go in as one "Bug fixes and polish." line (what was fixed belongs in the commit log).
 // `v` is the version range the entry spans; releases before 1.3 had no version number, so it is empty.
 var WHATS_NEW = [
+  { d: '2026-12-27', v: '1.15.0', title: 'Share your Wrapped as a picture', items: [
+    'Share your character and medals with a short invite. Your spending stays private.'
+  ] },
   { d: '2026-12-27', v: '1.14.0', title: 'Meet your money personality', items: [
     'Discover your character, see which habits earned you medals and preview a card to share. Wrapped now starts with music on. Tap the speaker to mute it and remember your choice.'
   ] },
