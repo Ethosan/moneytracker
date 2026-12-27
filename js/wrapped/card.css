@@ -1,5 +1,5 @@
-@font-face{font-family:Geist;font-weight:500;src:url(../fonts/Geist-Medium.woff2)}
-@font-face{font-family:Geist;font-weight:700;src:url(../fonts/Geist-Bold.woff2)}
+@font-face{font-family:Geist;font-weight:500;src:url(../../fonts/Geist-Medium.woff2)}
+@font-face{font-family:Geist;font-weight:700;src:url(../../fonts/Geist-Bold.woff2)}
 *{box-sizing:border-box}
 body{margin:0;background:#191635;color:#fff9ea;font:500 18px/1.4 Geist,Arial,sans-serif}
 main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;min-height:100vh;min-height:100dvh;padding:24px 16px;text-align:center}

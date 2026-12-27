@@ -6,6 +6,7 @@
 // so it is gone when the tab closes, and the demo never talks to Supabase.
 var DEMO = /(^|&)demo(=|&|$)/.test(location.search.slice(1));
 var wrapRoute = new URLSearchParams(location.search).get('wrapped');
+if (/^\/wrapped\/?$/.test(location.pathname)) wrapRoute = location.hash ? 'card' : '1';
 var wrapPending = wrapRoute === '1';
 // Capture the entry URL before the auth library consumes an email callback.
 var homeVisit = (location.pathname === '/' || location.pathname === '/index.html') &&
@@ -6823,6 +6824,7 @@ function boot() {
   if (wrapRoute === 'card') return; // The early link handler forwards legacy cards.
   if (wrapPending) {
     var clean = new URL(location.href);
+    if (/^\/wrapped\/?$/.test(clean.pathname)) clean.pathname = '/';
     clean.searchParams.delete('wrapped');
     try { history.replaceState(history.state, '', clean.href); } catch (err) {}
   }

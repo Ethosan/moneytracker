@@ -145,9 +145,9 @@ test('The screenshot link resolves to the same card and new captions contain onl
     hash: '#2026.p.squirrel-foodie.repeat-streak-peak.1', replace(url) { this.redirect = url; } };
   const browser = { URL, URLSearchParams, location };
   for (const file of ['links', 'poster']) {
-    vm.runInNewContext(fs.readFileSync(new URL('../wrapped/' + file + '.js', import.meta.url), 'utf8'), browser);
+    vm.runInNewContext(fs.readFileSync(new URL('../js/wrapped/' + file + '.js', import.meta.url), 'utf8'), browser);
   }
-  assert.equal(location.redirect, 'https://20bucks.ethantam.dev/wrapped/#2026daf-ehg');
+  assert.equal(location.redirect, 'https://20bucks.ethantam.dev/js/wrapped/#2026daf-ehg');
   const original = browser.WrapLinks.expand(new URL(location.redirect).hash.slice(1));
   assert.equal(original, location.hash.slice(1));
   assert.match(Wrapped.card(original, end), /The Squirrel/);
@@ -168,7 +168,7 @@ test('Wrapped page and app request the same version as the offline cache', () =>
   const sw = read('sw.js');
   assert.ok(sw.includes("const CACHE = 'ledger-" + version + "'"));
   assert.doesNotMatch(sw, /ignoreSearch:\s*true/);
-  for (const page of ['index.html', 'wrapped/index.html']) {
+  for (const page of ['index.html', 'js/wrapped/index.html']) {
     for (const [, src] of read(page).matchAll(/(?:src|href)="([^"/][^"]*\.(?:css|js)[^"]*)"/g)) {
       assert.ok(src.endsWith('?v=' + version), src);
       const url = new URL(src, 'https://localhost/' + page);
