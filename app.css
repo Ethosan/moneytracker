@@ -1411,3 +1411,44 @@ main.wr-public{min-height:100dvh;max-width:460px;padding:36px 22px;margin:auto;d
 @keyframes wr-groove{25%{translate:0 -8px;rotate:-3deg}75%{translate:0 -8px;rotate:3deg}}
 @keyframes wr-pulse{50%{transform:scaleY(1.06)}}
 @keyframes wr-burst{0%{opacity:0;transform:rotate(var(--angle)) translateY(-30px)}15%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach))) rotate(320deg)}}
+
+/* Wrapped character reveal, medals and public card */
+.wr-avatar{display:block;width:100%;height:clamp(136px,31dvh,268px);overflow:visible}
+.wr-reveal h2,.wr-awards h2{font-size:clamp(32px,min(11vw,6.2dvh),50px)}
+.wr-reveal p{font-size:clamp(16px,4.5vw,20px)}
+.wr-awards,.wr-awards ul{width:100%}
+.wr-awards ul,.wr-id ul{padding:0;list-style:none;margin:0}
+.wr-awards li{display:flex;align-items:center;gap:16px;text-align:left;padding:18px 0;border-bottom:1px solid #ffffff50}
+.wr-awards svg{flex:none;width:15%;max-width:58px;transform:rotate(-9deg)}
+.wr-awards li:nth-child(2) svg{transform:rotate(9deg)}
+.wr-awards li:nth-child(2) circle{fill:var(--pink)}
+.wr-awards li:nth-child(3) circle{fill:var(--lime)}
+.wr-awards b{font-size:clamp(18px,5vw,22px);line-height:1.1;color:var(--lime)}
+.wr-awards p{margin:5px 0 0;font-size:clamp(15px,4vw,18px)}
+.wr-card.wr-id{padding:16px;font-size:16px}
+.wr-id .wr-avatar{height:clamp(90px,19dvh,168px);margin:6px auto}
+.wr-card.wr-id strong{font-size:clamp(26px,4.5dvh,40px);line-height:1.02;margin:6px auto;letter-spacing:-.035em;text-wrap:balance}
+.wr-card.wr-id p{font-size:15px;margin:8px auto}
+.wr-id ul{border-top:1px solid #19163566;margin-top:12px;padding-top:8px;font-weight:600;font-size:15px}
+.wr-id li{padding:2px 0}
+.wr-id li:before{content:"";display:inline-block;width:10px;height:10px;background:#3831bc;transform:rotate(45deg);margin-right:9px}
+.wr-public .wr-id{padding:24px 18px}
+.wr-public .wr-id .wr-avatar{height:clamp(125px,29dvh,250px)}
+@media(max-height:730px){
+  .wr-viewing .wr-id{padding:10px;font-size:14px}
+  .wr-viewing .wr-id .wr-avatar{height:13dvh;margin:0}
+  .wr-viewing .wr-id strong{font-size:23px;margin:2px 0}
+  .wr-viewing .wr-id p,.wr-viewing .wr-id ul{font-size:13px;margin:4px 0;padding:0}
+  .wr-viewing .wr-id li{padding:0}
+  .wr-viewing .wr-disclose{font-size:13px;margin:6px 0}
+  .wr-awards li{padding:12px 0;gap:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .wr-motion .wr-character,.wr-public .wr-character{transform-origin:120px 175px;animation:wr-hop .72s cubic-bezier(.21,.76,.24,1.12),wr-groove 1s .75s ease-in-out 3}
+  .wr-motion .wr-eyes,.wr-public .wr-eyes{transform-origin:120px 106px;animation:wr-blink 1.8s .7s ease-in-out 2}
+  .wr-motion .wr-awards li{animation:wr-rank .45s cubic-bezier(.22,.88,.32,1.12) both}
+  .wr-motion .wr-awards li:nth-child(2){animation-delay:.15s}
+  .wr-motion .wr-awards li:nth-child(3){animation-delay:.3s}
+}
+@keyframes wr-hop{0%{opacity:0;transform:scale(.35,.18)}48%{transform:translateY(-16px) rotate(-9deg) scale(1.06)}72%{transform:scale(1.08,.86)}}
+@keyframes wr-blink{0%,40%,52%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}

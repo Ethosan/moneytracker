@@ -6054,16 +6054,9 @@ function wrappedLink() {
   if (!year || !allTx().some(function (t) { return Money.wrappedExpense(t, end); })) return '';
   return '<button class="wr-link" data-wrapped>' + wrapArt() + '<span>20bucks Wrapped<small>See your ' + esc(year) + ' in spending</small></span>' + wrapArrow() + '</button>';
 }
-// A shared snapshot contains only the year, rounded percentage, weekday index and demo flag.
-// Keep it in the URL fragment so opening it needs neither a ledger lookup nor a server write.
-function wrapSnapshot(s, year) {
-  var max = Math.max.apply(null, s.weekdays), day = s.weekdays.indexOf(max);
-  if (s.weekdays.lastIndexOf(max) !== day) day = 7;
-  var raw = s.under20 * 100 / s.count;
-  var percent = raw > 0 && raw < 1 ? 'low' : raw > 99 && raw < 100 ? 'high' : String(Math.round(raw));
-  return [year, percent, day, DEMO ? 1 : 0].join('.');
-}
 function wrapCard(code) {
+  if (code.includes('.p.')) return Wrapped.card(code, today());
+  // Keep cards from the original December release readable through year-end.
   var parts = /^(\d{4})\.(low|high|100|[1-9]?\d)\.([0-7])\.([01])$/.exec(code);
   if (!parts || parts[1] !== Money.wrappedYear(today())) return '';
   var day = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][+parts[3]];
@@ -6075,7 +6068,7 @@ function wrapCard(code) {
 function wrapLanding() {
   var card = wrapCard(location.hash.slice(1));
   var message = !Money.wrappedYear(today()) ? 'Wrapped returns in December.' : 'This recap is unavailable or from a past year.';
-  $('#app').innerHTML = '<main class="wr-public">' + wrapArt() + (card || '<h1>' + message + '</h1>') +
+  $('#app').innerHTML = '<main class="wr-public">' + (card && location.hash.includes('.p.') ? '' : wrapArt()) + (card || '<h1>' + message + '</h1>') +
     '<a href="' + (Money.wrappedYear(today()) ? '?wrapped=1' : './') + '">' +
     (Money.wrappedYear(today()) ? 'See my own Wrapped' : 'Open 20bucks') + '</a></main>';
 }
@@ -6126,8 +6119,16 @@ function wrapFacts(s) {
   return facts.slice(0, 2);
 }
 function wrapMusic(box) {
-  var audio = new Audio(), button = $('.wr-sound', box), enabled = false;
+  var audio = new Audio(), button = $('.wr-sound', box), enabled = true;
+  try { enabled = LS.getItem('ledger-wrapped-music') !== 'off'; } catch (e) {}
   audio.loop = true;
+  function retry(event) {
+    if (event.target.closest('.wr-head') || event.key === 'Escape') return;
+    if (enabled && audio.paused && !audio.error) update();
+  }
+  box.addEventListener('click', retry);
+  box.addEventListener('touchend', retry);
+  box.addEventListener('keydown', retry);
   function update(event) {
     button.setAttribute('aria-pressed', String(enabled));
     button.setAttribute('aria-label', enabled ? 'Mute music' : 'Play music');
@@ -6135,7 +6136,7 @@ function wrapMusic(box) {
     if (!enabled || (event && event.type === 'pagehide') || document.hidden || !box.open) { audio.pause(); return; }
     if (!audio.src) audio.src = 'js/wrapped.mp3';
     audio.play().catch(function (error) {
-      if (error.name === 'AbortError' || !box.open || !enabled) return;
+      if (error.name === 'AbortError' || error.name === 'NotAllowedError' || !box.open || !enabled) return;
       enabled = false;
       update();
       $('.wr-audio-status', box).textContent = 'Music unavailable';
@@ -6144,6 +6145,7 @@ function wrapMusic(box) {
   button.onclick = function () {
     $('.wr-audio-status', box).textContent = '';
     enabled = !enabled;
+    try { LS.setItem('ledger-wrapped-music', enabled ? 'on' : 'off'); } catch (e) {}
     update();
   };
   document.addEventListener('visibilitychange', update);
@@ -6173,7 +6175,7 @@ function wrapBars(values, labels) {
     return '<div><i style="height:' + (v / peak * 88) + '%" class="' + (v === peak ? 'peak' : '') + '"></i>' + labels[i] + '</div>';
   }).join('') + '</div>';
 }
-function wrapSlides(s, year, end) {
+function wrapSlides(s, year, end, profile) {
   var count = function (n, word) { return n.toLocaleString('en-SG') + ' ' + word + (n === 1 ? '' : 's'); };
   var pct = function (n) { return n > 0 && n < 1 ? '<1%' : n > 99 && n < 100 ? '>99%' : Math.round(n) + '%'; };
   var slides = [];
@@ -6200,10 +6202,26 @@ function wrapSlides(s, year, end) {
     'orange', 'Most purchases', function (n) { return count(n, 'purchase') + ' on that day of the week.'; });
   if (s.months.filter(Boolean).length > 1) peakSlide(s.months, MONTHS_FULL, 'blue', 'Highest spending',
     function (n) { return money(n) + ' in a single month.'; });
-  add('pink', 'Purchases under $20', pct(s.under20 / s.count * 100), 'You paid less than $20 for ' + s.under20.toLocaleString('en-SG') + ' of ' + count(s.count, 'purchase') + '. For split bills, only your part counts.', wrapArt());
+  var smallCopy = s.under20 ? 'You paid less than $20 for ' + s.under20.toLocaleString('en-SG') + ' of ' + count(s.count, 'purchase') + '.' : 'Every purchase cost you at least $20.';
+  if (s.under20 > 1) smallCopy += ' Those small purchases added up to ' + money(profile.smallTotal) + '.';
+  add('pink', 'Purchases under $20', pct(s.under20 / s.count * 100), smallCopy + ' For split bills, only your part counts.', wrapArt());
   wrapFacts(s).forEach(function (fact, i) {
     add(i ? 'orange' : 'lime', fact[0], fact[1], fact[2], '<div class="wr-stamp" aria-hidden="true">' + (i ? '!!' : '?!') + '</div>');
   });
+  profile.traits.forEach(function (trait, i) {
+    slides.push({ theme: i ? 'pink' : 'lime', reveal: true,
+      html: Wrapped.avatar(trait.id) + '<div class="wr-copy wr-reveal"><b>' +
+        (i ? 'Your runner-up' : 'Your money personality') + '</b><h2>' + Wrapped.names[trait.id] +
+        '</h2><p>' + esc(trait.reason) + '</p></div>' });
+  });
+  slides.push({ theme: 'blue', reveal: true,
+    html: '<div class="wr-awards"><h2>' + (profile.badges.length === 1 ? 'Your achievement' : 'Your achievements') + '</h2><ul>' +
+      profile.badges.map(function (badge) {
+        return '<li><svg aria-hidden="true" viewBox="0 0 60 68" stroke="#191635" stroke-width="3" stroke-linejoin="round">' +
+          '<path d="M16 33L6 65L22 58L30 65L38 58L54 65L44 33" fill="#ff895f"/><circle cx="30" cy="27" r="24" fill="#ffdf55"/>' +
+          '<path d="M30 10L35 21L47 23L38 31L40 43L30 37L20 43L22 31L13 23L25 21Z" fill="#fff9ea"/></svg>' +
+          '<div><b>' + Wrapped.awards[badge.id] + '</b><p>' + esc(badge.reason) + '</p></div></li>';
+      }).join('') + '</ul></div>' });
   add('blue', year + ' in numbers', 'That’s a wrap.', count(s.count, 'purchase') + ' across ' + count(s.days, 'day') + '.',
     '<div class="wr-rank"><div>Before paybacks <strong>' + money(s.total) + '</strong></div><div>Under $20 <strong>' + s.under20 + '</strong></div><div>Categories <strong>' + s.categories.length + '</strong></div></div>');
   var finale = slides[slides.length - 1];
@@ -6216,9 +6234,10 @@ function wrapSlides(s, year, end) {
 function openWrapped(animated) {
   var end = today(), year = Money.wrappedYear(end);
   if (!year || isLocked() || $('dialog.wr[open]')) return;
-  var stats = Money.wrapped(allTx(), end);
+  var rows = allTx(), stats = Money.wrapped(rows, end);
   if (!stats) { toast('Log a purchase this year to see your Wrapped.'); return; }
-  var code = wrapSnapshot(stats, year);
+  var profile = Wrapped.profile(rows, S.meta.cats, end, stats);
+  var code = Wrapped.encode(profile, year, DEMO);
   var box = document.createElement('dialog'), slides, index, start;
   box.className = 'wr';
   box.setAttribute('aria-label', '20bucks Wrapped');
@@ -6238,7 +6257,7 @@ function openWrapped(animated) {
     $('.wr-progress', box).innerHTML = slides.map(function (_, j) { return '<i class="' + (j <= i ? 'seen' : '') + '"></i>'; }).join('');
     story.innerHTML = '<span class="sr">Slide ' + (i + 1) + ' of ' + slides.length + '</span>' + slides[i].html;
     if (i === slides.length - 1) wrapShare(box, code);
-    if (motion && (i === 0 || i === slides.length - 1)) story.insertAdjacentHTML('afterbegin', wrapBurst());
+    if (motion && (i === 0 || slides[i].reveal || i === slides.length - 1)) story.insertAdjacentHTML('afterbegin', wrapBurst());
     if (!i && document.activeElement === back) next.focus();
     back.disabled = !i;
     next.innerHTML = (i === slides.length - 1 ? 'Replay' : i ? 'Next' : 'Let’s go') + wrapArrow();
@@ -6265,7 +6284,7 @@ function openWrapped(animated) {
     start = null;
   };
   document.body.appendChild(box);
-  slides = wrapSlides(stats, year, end);
+  slides = wrapSlides(stats, year, end, profile);
   show(0, animated);
   box.showModal();
   wrapMusic(box);
