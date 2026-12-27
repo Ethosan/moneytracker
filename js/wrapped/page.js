@@ -9,6 +9,7 @@
       return;
     }
     var end = today(), year = Money.wrappedYear(end);
+    if (location.pathname !== '/wrapped/') history.replaceState(null, '', '/wrapped/#' + token);
     var code = WrapLinks.expand(token);
     if (current === end + token) return;
     current = end + token;

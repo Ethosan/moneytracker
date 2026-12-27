@@ -27,6 +27,11 @@ var WrapLinks = (function () {
 })();
 
 // Forward older links before a previously cached app bundle can try to read the card.
-if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('wrapped') === 'card') {
-  location.replace(WrapLinks.url(location.hash.slice(1) || 'invalid'));
+if (typeof location !== 'undefined') {
+  var wrappedPath = /^\/wrapped\/?$/.test(location.pathname);
+  if (wrappedPath && location.hash === '#demo') {
+    location.replace('/?demo&wrapped=1');
+  } else if ((wrappedPath && location.hash) || new URLSearchParams(location.search).get('wrapped') === 'card') {
+    location.replace(new URL('/js/wrapped/#' + WrapLinks.compact(location.hash.slice(1) || 'invalid'), location.origin).href);
+  }
 }

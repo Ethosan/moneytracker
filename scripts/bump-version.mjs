@@ -87,7 +87,7 @@ updateHtmlMeta(rootDir, next);
 // "Updated to the latest version" toast. The pre-commit hook stages index.html and sw.js.
 function stampAssets(ver) {
   const indexPath = join(rootDir, "index.html"), swPath = join(rootDir, "sw.js");
-  for (const file of [indexPath, join(rootDir, "wrapped", "index.html")]) {
+  for (const file of [indexPath, join(rootDir, "js", "wrapped", "index.html")]) {
     if (!existsSync(file)) continue;
     let html = readFileSync(file, "utf8");
     html = html.replace(/\b(src|href)="([^"?]+\.(?:js|css))\?v=[\d.]+"/g, (m, attr, path) =>
